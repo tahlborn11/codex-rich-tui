@@ -2,9 +2,7 @@
 source: tui/src/chatwidget/tests/exec_flow.rs
 expression: combined
 ---
-Chat:
-• Running just fix
-  Worked for [duration] • [completion time]
+• Waited for background terminal just fix
 
 Transcript:
 $ just fix
