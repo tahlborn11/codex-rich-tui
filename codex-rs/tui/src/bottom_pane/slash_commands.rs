@@ -418,6 +418,7 @@ mod tests {
                 SlashCommand::Dot,
                 SlashCommand::Copy,
                 SlashCommand::Export,
+                SlashCommand::CopyCode,
                 SlashCommand::Raw,
                 SlashCommand::Diff,
                 SlashCommand::Mention,
