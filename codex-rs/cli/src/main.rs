@@ -48,6 +48,15 @@ use std::sync::Arc;
 #[global_allocator]
 static ALLOCATOR: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
 
+const CLI_NAME: &str = match option_env!("CODEX_RICH_VERSION") {
+    Some(_) => "codex-rich",
+    None => "codex-cli",
+};
+const CLI_VERSION: &str = match option_env!("CODEX_RICH_VERSION") {
+    Some(version) => version,
+    None => env!("CARGO_PKG_VERSION"),
+};
+
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 mod app_cmd;
 mod app_server_proxy;
@@ -113,7 +122,8 @@ use codex_protocol::user_input::UserInput;
 #[derive(Debug, Parser)]
 #[clap(
     author,
-    version,
+    name = CLI_NAME,
+    version = CLI_VERSION,
     // If a sub‑command is given, ignore requirements of the default args.
     subcommand_negates_reqs = true,
     // The executable is sometimes invoked via a platform‑specific name like
