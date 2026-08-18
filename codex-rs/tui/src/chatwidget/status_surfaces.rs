@@ -798,7 +798,7 @@ impl ChatWidget {
     /// git metadata.
     pub(super) fn status_line_value_for_item(&mut self, item: StatusLineItem) -> Option<String> {
         match item {
-            StatusLineItem::ModelName => Some(self.status_model_display_name()),
+            StatusLineItem::ModelName => Some(if self.local_auto_selected() { "Local Auto".to_string() } else { self.status_model_display_name() }),
             StatusLineItem::ModelWithReasoning => {
                 let service_tier = self.processing_tier_display_name().map(str::to_lowercase);
                 Some(self.model_with_reasoning_display_name(service_tier.as_deref()))
@@ -1070,6 +1070,7 @@ impl ChatWidget {
     }
 
     fn model_with_reasoning_display_name(&self, service_tier: Option<&str>) -> String {
+        if self.local_auto_selected() { return "Local Auto".to_string(); }
         let (selected, effort) = self.selected_model_and_effort();
         let model = self.model_display_name_for(&selected);
         let label = Self::status_line_reasoning_effort_label(effort.as_ref());
