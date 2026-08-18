@@ -990,6 +990,7 @@ impl ChatWidget {
             effort_before_persistent: self.effort_before_persistent.clone(),
             plan_mode_reasoning_effort: self.config.plan_mode_reasoning_effort.clone(),
             status_surface_overrides: self.status_surface_overrides.clone(),
+            local_auto_selected: self.local_auto_selected,
             task_running: self.bottom_pane.is_task_running(),
             agent_turn_running: self.turn_lifecycle.agent_turn_running,
             input_turn_id: self.cloud_input_turn().map(str::to_owned),
@@ -1049,6 +1050,7 @@ impl ChatWidget {
             self.effort_before_persistent = input_state.effort_before_persistent;
             self.config.plan_mode_reasoning_effort = input_state.plan_mode_reasoning_effort;
             self.restore_status_surface_overrides(input_state.status_surface_overrides);
+            self.local_auto_selected = input_state.local_auto_selected;
             self.safety_buffering_prompt = input_state.safety_buffering_prompt;
             self.safety_buffering_source = input_state.safety_buffering_source;
             self.turn_lifecycle
