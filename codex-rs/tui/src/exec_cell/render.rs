@@ -277,7 +277,7 @@ impl HistoryCell for ExecCell {
     }
 
     fn display_hyperlink_lines(&self, width: u16) -> Vec<HyperlinkLine> {
-        if self.is_exploring_cell() {
+        if self.is_exploring_cell() && (self.group.calls.len() == 1 || self.is_active()) {
             self.exploring_display_lines(width)
         } else {
             self.command_display(width, "Running").lines
@@ -507,9 +507,22 @@ impl ExecCell {
     }
 
     fn command_display(&self, width: u16, running_title: &'static str) -> CommandDisplay {
-        let [call] = &self.group.calls.as_slice() else {
-            panic!("Expected exactly one call in a command display cell");
-        };
+        let mut lines = Vec::new();
+        let mut hidden_details = false;
+        for call in &self.group.calls {
+            let display = self.command_call_display(width, running_title, call);
+            lines.extend(display.lines);
+            hidden_details |= display.hidden_details;
+        }
+        CommandDisplay { lines, hidden_details }
+    }
+
+    fn command_call_display(
+        &self,
+        width: u16,
+        running_title: &'static str,
+        call: &ExecCall,
+    ) -> CommandDisplay {
         let layout = EXEC_DISPLAY_LAYOUT;
         let success = call
             .duration
