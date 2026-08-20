@@ -228,8 +228,8 @@ pub(crate) struct ThreadInputState {
     pub(super) effort_before_persistent: HashMap<super::ModeKind, ReasoningEffortConfig>,
     pub(super) plan_mode_reasoning_effort: Option<ReasoningEffortConfig>,
     pub(super) status_surface_overrides: StatusSurfaceOverrides,
-    /// Thread-scoped Local Auto selection restored when switching threads.
-    pub(super) local_auto_selected: bool,
+    /// Thread-scoped Auto selection restored when switching threads.
+    pub(super) auto_selected: bool,
     pub(super) task_running: bool,
     pub(super) agent_turn_running: bool,
     pub(super) input_turn_id: Option<String>,

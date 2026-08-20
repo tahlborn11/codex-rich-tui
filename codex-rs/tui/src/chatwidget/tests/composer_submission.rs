@@ -3083,7 +3083,7 @@ async fn restore_thread_input_state_applies_running_state_policy() {
         effort_before_persistent: chat.effort_before_persistent.clone(),
         plan_mode_reasoning_effort: chat.config.plan_mode_reasoning_effort.clone(),
         status_surface_overrides: StatusSurfaceOverrides::default(),
-        local_auto_selected: false,
+        auto_selected: false,
         task_running: true,
         agent_turn_running: true,
         input_turn_id: None,
