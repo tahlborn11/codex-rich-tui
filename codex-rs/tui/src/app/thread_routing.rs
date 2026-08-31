@@ -13,7 +13,6 @@ use crate::backend_id::ThreadKey;
 use crate::chatwidget::ThreadInputStateRestoreMode;
 use codex_app_server_protocol::RequestId;
 use crate::local_auto_router;
-use crate::session_resume::read_session_model;
 use codex_app_server_protocol::ThreadStartedNotification;
 use codex_app_server_protocol::TurnInterruptParams;
 use codex_app_server_protocol::TurnInterruptResponse;
