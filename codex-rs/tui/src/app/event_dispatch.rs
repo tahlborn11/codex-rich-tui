@@ -178,6 +178,7 @@ impl App {
                     | AppEvent::AgentsOverviewThreadsLoaded { .. }
                     | AppEvent::AgentsOverviewUsageLoaded { .. }
                     | AppEvent::AppendMessageHistoryEntry { .. }
+                    | AppEvent::PrefillComposer { .. }
                     | AppEvent::BeginInitialHistoryReplayBuffer
                     | AppEvent::BeginThreadSwitchHistoryReplayBuffer
                     | AppEvent::EndInitialHistoryReplayBuffer
@@ -691,6 +692,9 @@ impl App {
             AppEvent::CopySelection { text, label, format, feedback } => {
                 let result = tui.clipboard.copy(text, format, tui.frame_requester());
                 self.chat_widget.report_copy_result(&label, &result, feedback);
+            }
+            AppEvent::PrefillComposer { text } => {
+                self.chat_widget.prefill_composer(text);
             }
             AppEvent::ClearUi { name } => {
                 if self.reject_pending_permission_root_switch() {

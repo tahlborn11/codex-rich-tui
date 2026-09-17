@@ -836,6 +836,12 @@ impl ChatWidget {
         if unrelated_activity {
             return;
         }
+        if !from_replay
+            && matches!(item.phase, Some(MessagePhase::FinalAnswer) | None)
+            && !parsed.followups.is_empty()
+        {
+            self.show_followup_suggestions(parsed.followups);
+        }
         self.status_state.pending_status_indicator_restore = item.questions.is_some()
             || match item.phase {
                 None if self.turn_lifecycle.agent_turn_running && !self.statusline_disconnected => {
