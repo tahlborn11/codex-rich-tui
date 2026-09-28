@@ -66,6 +66,14 @@ impl App {
         let current = tui.is_owned_screen() && self.overlay.is_none();
         let composer_visible = current;
         if let Some(completion) = tui.clipboard.poll() {
+            if let Some(redraw_after) = self
+                .overlay
+                .as_mut()
+                .and_then(|overlay| overlay.finish_clipboard(completion))
+                && !redraw_after.is_zero()
+            {
+                tui.frame_requester().schedule_frame_in(redraw_after);
+            }
             if let Some(characters) = self
                 .chat_widget
                 .finish_clipboard(completion, composer_visible)
@@ -98,6 +106,7 @@ impl App {
             for (owner, pane) in &mut self.threads.sidebars {
                 pane.finish_document_copy(completion, panel_visible && parent == *owner);
             }
+            let _ = self.thread_views.current_mut().transcript_view.finish_code_copy(completion, current);
             let thread_view = self.thread_views.current_mut();
             let follow = thread_view.transcript_view.finish_copy(
                 &thread_view.transcript_cells,

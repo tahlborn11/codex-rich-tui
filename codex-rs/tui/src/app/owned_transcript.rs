@@ -1683,7 +1683,15 @@ impl App {
         let resume_following = matches!(action, ViewAction::CopyAndFollow(_));
         if !matches!(action, ViewAction::ExitSelectMode) {
             let thread_view = self.thread_views.current_mut();
-            if let Some((characters, result)) = thread_view.transcript_view.copy_action(
+            if let ViewAction::CopyCode(text) = &action {
+                let result = tui.copy_transcript_selection(
+                    text,
+                    crate::clipboard_copy::CopyFormat::PlainText,
+                );
+                thread_view.transcript_view
+                    .show_copy_feedback(&result, text.chars().count());
+                let _ = thread_view.transcript_view.show_code_copy_result(&result);
+            } else if let Some((characters, result)) = thread_view.transcript_view.copy_action(
                 tui,
                 &thread_view.transcript_cells,
                 &action,

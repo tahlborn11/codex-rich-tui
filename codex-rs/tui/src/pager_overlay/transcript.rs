@@ -223,7 +223,11 @@ impl TranscriptOverlay {
     pub(crate) fn prepare_event(&mut self, tui: &mut tui::Tui, event: &TuiEvent) -> Option<u64> {
         let completed_copy = if let Some(completion) = tui.clipboard.poll() {
             let id = completion.0;
-            self.finish_pending_copy(completion);
+            if let Some(redraw_after) = self.finish_clipboard(completion)
+                && !redraw_after.is_zero()
+            {
+                tui.frame_requester().schedule_frame_in(redraw_after);
+            }
             Some(id)
         } else {
             None
@@ -272,6 +276,26 @@ impl TranscriptOverlay {
             self.apply_action(tui, action);
             tui.frame_requester().schedule_frame();
         }
+    }
+
+    pub(crate) fn finish_clipboard(
+        &mut self,
+        completion: &(u64, crate::clipboard_copy::worker::CopyResult),
+    ) -> Option<std::time::Duration> {
+        if matches!(self.pending_follow_close, Some((id, _)) if id < completion.0) {
+            self.pending_follow_close = None;
+        }
+        if let Some(redraw_after) = self.view.finish_code_copy(completion, /*current*/ true) {
+            self.notice = Some(match &completion.1 {
+                Ok(crate::clipboard_copy::CopyStatus::Confirmed) => {
+                    "Copied! code block to clipboard".to_string()
+                }
+                Ok(status) => status.message("code block"),
+                Err(error) => format!("Copy failed: {error}"),
+            });
+            return Some(redraw_after);
+        }
+        self.finish_pending_copy(completion)
     }
 
     pub(crate) fn is_done(&self) -> bool {
@@ -566,6 +590,16 @@ impl TranscriptOverlay {
         let close_overlay = self.view.is_select_mode() || self.browsing_footer.is_some();
         if matches!(action, ViewAction::ExitSelectMode) {
             self.is_done = true;
+        } else if let ViewAction::CopyCode(text) = &action {
+            let result = tui
+                .copy_transcript_selection(text, crate::clipboard_copy::CopyFormat::PlainText);
+            if let Some(redraw_after) = self.view.show_code_copy_result(&result) {
+                tui.frame_requester().schedule_frame_in(redraw_after);
+            }
+            self.notice = Some(match result {
+                Ok(status) => status.message("code block"),
+                Err(error) => error,
+            });
         } else if let Some((_, result)) = self.view.copy_action(
             tui,
             &self.cells,
@@ -612,7 +646,7 @@ impl TranscriptOverlay {
     pub(super) fn finish_pending_copy(
         &mut self,
         completion: &(u64, crate::clipboard_copy::worker::CopyResult),
-    ) {
+    ) -> Option<std::time::Duration> {
         let close_overlay = match self.pending_follow_close {
             Some((id, close_overlay)) if id == completion.0 => {
                 self.pending_follow_close = None;
@@ -629,22 +663,23 @@ impl TranscriptOverlay {
             .finish_copy(&self.cells, completion, /*current*/ true);
         // Whole-message copies have no selection ticket. Only the request that owns
         // the displayed notice may replace it, even if the selection has moved.
+        let mut notice_changed = false;
         if let Some(id) = self.pending_notice_id {
             if id == completion.0 {
                 self.show_copy_notice(
-                    completion
-                        .1
-                        .clone()
-                        .map_err(|error| format!("Copy failed: {error}")),
+                    completion.1.clone().map_err(|error| format!("Copy failed: {error}")),
                 );
+                notice_changed = true;
             } else if id < completion.0 {
                 self.pending_notice_id = None;
                 self.notice = None;
+                notice_changed = true;
             }
         }
         if follow == Some(true) {
             self.finish_select_follow(close_overlay.unwrap_or(false));
         }
+        (notice_changed || follow.is_some()).then_some(std::time::Duration::ZERO)
     }
 
     fn render_hints(&self, area: Rect, buf: &mut Buffer) {
