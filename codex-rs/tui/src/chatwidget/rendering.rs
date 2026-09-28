@@ -291,11 +291,6 @@ impl ChatWidget {
             return self.bottom_pane_renderable(options);
         }
 
-        let active_cell_right_reserve = self
-            .last_rendered_width
-            .get()
-            .map(|width| self.ambient_pet_wrap_reserved_cols(width))
-            .unwrap_or(0);
         let active_cell_renderable = match &self.transcript.active_cell {
             Some(cell) => RenderableItem::Owned(Box::new(TranscriptAreaRenderable {
                 bidi_layout: self.bidi_layout,
@@ -306,7 +301,7 @@ impl ChatWidget {
                 } else {
                     1
                 },
-                right: active_cell_right_reserve,
+                right: 0,
                 // Externally backed transcript cells can also change viewport height without an
                 // active-cell revision. Spinner cells remain safe because their indicator width
                 // is stable and their display lines are still rebuilt on every frame.
@@ -336,7 +331,7 @@ impl ChatWidget {
                     bidi_layout: self.bidi_layout,
                     child: cell.as_ref(),
                     top: 1,
-                    right: active_cell_right_reserve,
+                    right: 0,
                     persistent_layout: None,
                 })),
             );
@@ -349,7 +344,7 @@ impl ChatWidget {
                     bidi_layout: self.bidi_layout,
                     child: cell,
                     top: 1,
-                    right: active_cell_right_reserve,
+                    right: 0,
                     persistent_layout: None,
                 })),
             );
@@ -389,18 +384,6 @@ impl ChatWidget {
         {
             RenderableItem::Owned(Box::new(BlockedThreadNotice { widget: self, view }))
         } else {
-            let right_reserve = if self
-                .bottom_pane
-                .selected_index_for_active_view(crate::app::AGENTS_OVERVIEW_VIEW_ID)
-                .is_some()
-            {
-                0
-            } else {
-                self.last_rendered_width
-                    .get()
-                    .map(|width| self.ambient_pet_wrap_reserved_cols(width))
-                    .unwrap_or(0)
-            };
             options.rendered_selection = Some(&self.rendered_selection);
             options.image_previews = self.composer_images.as_ref();
             if self.turn_lifecycle.agent_turn_running

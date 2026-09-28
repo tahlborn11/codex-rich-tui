@@ -3006,7 +3006,10 @@ async fn ambient_pet_stays_hidden_until_a_pet_is_selected() {
     let narrow = Rect::new(
         /*x*/ 0, /*y*/ 0, /*width*/ 60, /*height*/ 20,
     );
-    assert!(chat.ambient_pet_draw(narrow, narrow.bottom(), /*shortcut_hud_area*/ None).is_none());
+    let narrow_draw = chat
+        .ambient_pet_draw(narrow, narrow.bottom(), /*shortcut_hud_area*/ None)
+        .expect("narrow ambient pet draw request");
+    assert_eq!(narrow_draw.x, 51);
     let area = Rect::new(
         /*x*/ 0, /*y*/ 0, /*width*/ 100, /*height*/ 20,
     );
@@ -3078,7 +3081,7 @@ async fn ambient_pet_can_be_disabled() {
 }
 
 #[tokio::test]
-async fn added_history_uses_pet_adjusted_terminal_width() {
+async fn added_history_uses_the_full_terminal_width_with_a_pet() {
     #[derive(Debug)]
     struct WidthCell(std::sync::Arc<std::sync::atomic::AtomicU16>);
 
@@ -3133,12 +3136,12 @@ width-sensitive history
 
 #[tokio::test]
 #[serial]
-async fn ambient_pet_reserves_history_wrap_width_only_when_content_stays_wide() {
+async fn ambient_pet_does_not_reduce_history_wrap_width() {
     let (mut chat, _rx, _op_rx) = make_chatwidget_manual(/*model_override*/ None).await;
     enable_test_ambient_pet(&mut chat);
 
     assert_eq!(chat.history_wrap_width(/*width*/ 80), 80);
-    assert_eq!(chat.history_wrap_width(/*width*/ 100), 89);
+    assert_eq!(chat.history_wrap_width(/*width*/ 100), 100);
 
     chat.set_tui_pet(Some(crate::pets::DISABLED_PET_ID.to_string()));
 
@@ -3147,45 +3150,27 @@ async fn ambient_pet_reserves_history_wrap_width_only_when_content_stays_wide() 
 
 #[tokio::test]
 #[serial]
-async fn ambient_pet_hides_when_narrow_and_reserves_wide_stream_and_composer_width() {
+async fn ambient_pet_does_not_reduce_stream_or_composer_width() {
     use ratatui::Terminal;
 
     let (mut with_pet, _with_pet_rx, _with_pet_op_rx) =
         make_chatwidget_manual(/*model_override*/ None).await;
     enable_test_ambient_pet(&mut with_pet);
     with_pet.last_rendered_width.set(Some(80));
-    let narrow_stream_width_with_pet = with_pet.current_stream_width(/*reserved_cols*/ 2);
+    let stream_width_with_pet = with_pet.current_stream_width(/*reserved_cols*/ 2);
 
     let (mut disabled, _disabled_rx, _disabled_op_rx) =
         make_chatwidget_manual(/*model_override*/ None).await;
     disabled.set_tui_pet(Some(crate::pets::DISABLED_PET_ID.to_string()));
     disabled.last_rendered_width.set(Some(80));
-    let narrow_stream_width_without_pet = disabled.current_stream_width(/*reserved_cols*/ 2);
+    let stream_width_without_pet = disabled.current_stream_width(/*reserved_cols*/ 2);
 
-    assert_eq!(
-        narrow_stream_width_with_pet,
-        narrow_stream_width_without_pet
-    );
+    assert_eq!(stream_width_with_pet, stream_width_without_pet);
     assert!(
         with_pet
             .ambient_pet_draw(Rect::new(0, 0, 80, 24), /*composer_bottom_y*/ 24)
-            .is_none()
+            .is_some()
     );
-
-    with_pet.last_rendered_width.set(Some(100));
-    disabled.last_rendered_width.set(Some(100));
-    let stream_width_with_pet = with_pet.current_stream_width(/*reserved_cols*/ 2);
-    let stream_width_without_pet = disabled.current_stream_width(/*reserved_cols*/ 2);
-
-    assert_eq!(
-        stream_width_with_pet,
-        crate::width::usable_content_width(/*total_width*/ 89, /*reserved_cols*/ 2)
-    );
-    assert_eq!(
-        stream_width_without_pet,
-        crate::width::usable_content_width(/*total_width*/ 100, /*reserved_cols*/ 2)
-    );
-    assert!(stream_width_with_pet < stream_width_without_pet);
 
     let draft =
         "Minim commodo esse elit Lorem exercitation elit ipsum proident labore. Esse culpa aliqua"
