@@ -752,7 +752,8 @@ impl TranscriptView {
             | ViewAction::PrimarySelection(text)
             | ViewAction::CopyAndFollow(text) => text.as_str(),
             ViewAction::Dot(_) => return None,
-            ViewAction::Changed
+            ViewAction::CopyCode(_)
+            | ViewAction::Changed
             | ViewAction::ExitSelectMode
             | ViewAction::OpenAgent(_)
             | ViewAction::OpenLink(_)

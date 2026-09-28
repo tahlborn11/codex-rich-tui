@@ -71,6 +71,14 @@ impl App {
         let composer_visible = current;
         let composer_visible = composer_visible || self.dot_composer_focused();
         if let Some(completion) = tui.clipboard.poll() {
+            if let Some(redraw_after) = self
+                .overlay
+                .as_mut()
+                .and_then(|overlay| overlay.finish_clipboard(completion))
+                && !redraw_after.is_zero()
+            {
+                tui.frame_requester().schedule_frame_in(redraw_after);
+            }
             let passive = self
                 .conversation_frame
                 .side_pane()
@@ -95,6 +103,11 @@ impl App {
                     &mut *selection;
                 view.finish_copy(cells, completion, current && focused);
                 let visible = current && (focused || key == passive);
+                if let Some(redraw_after) = thread.transcript_view.finish_code_copy(completion, visible)
+                    && !redraw_after.is_zero()
+                {
+                    tui.frame_requester().schedule_frame_in(redraw_after);
+                }
                 let follow = thread.transcript_view.finish_copy(
                     &thread.transcript_cells,
                     completion,
