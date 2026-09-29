@@ -156,6 +156,20 @@ impl ChatWidget {
         self.local_settings.conversation_width(width).max(1)
     }
 
+    pub(super) fn ambient_pet_composer_reserved_cols(&self) -> u16 {
+        if !self.bottom_pane.no_modal_or_popup_active() {
+            return 0;
+        }
+        self.ambient_pet
+            .as_ref()
+            .filter(|pet| pet.image_enabled())
+            .map(|pet| {
+                pet.image_columns()
+                    .saturating_add(AMBIENT_PET_COMPOSER_GAP_COLUMNS)
+            })
+            .unwrap_or(0)
+    }
+
     pub(crate) fn pet_picker_preview_draw(&self) -> Option<crate::pets::AmbientPetDraw> {
         self.bottom_pane
             .selected_index_for_active_view(crate::pets::PET_PICKER_VIEW_ID)?;
