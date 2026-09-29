@@ -3150,7 +3150,7 @@ async fn ambient_pet_does_not_reduce_history_wrap_width() {
 
 #[tokio::test]
 #[serial]
-async fn ambient_pet_does_not_reduce_stream_or_composer_width() {
+async fn ambient_pet_only_reserves_composer_text_width() {
     use ratatui::Terminal;
 
     let (mut with_pet, _with_pet_rx, _with_pet_op_rx) =
