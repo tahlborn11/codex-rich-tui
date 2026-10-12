@@ -65,15 +65,12 @@ impl App {
             .finish_image_paste(event, self.overlay.is_none());
         let current = tui.is_owned_screen() && self.overlay.is_none();
         let composer_visible = current;
+        let mut redraw_after = None;
         if let Some(completion) = tui.clipboard.poll() {
-            if let Some(redraw_after) = self
+            redraw_after = self
                 .overlay
                 .as_mut()
-                .and_then(|overlay| overlay.finish_clipboard(completion))
-                && !redraw_after.is_zero()
-            {
-                tui.frame_requester().schedule_frame_in(redraw_after);
-            }
+                .and_then(|overlay| overlay.finish_clipboard(completion));
             if let Some(characters) = self
                 .chat_widget
                 .finish_clipboard(completion, composer_visible)
@@ -106,8 +103,9 @@ impl App {
             for (owner, pane) in &mut self.threads.sidebars {
                 pane.finish_document_copy(completion, panel_visible && parent == *owner);
             }
-            let _ = self.thread_views.current_mut().transcript_view.finish_code_copy(completion, current);
             let thread_view = self.thread_views.current_mut();
+            let main_redraw_after = thread_view.transcript_view.finish_code_copy(completion, current);
+            redraw_after = redraw_after.or(main_redraw_after);
             let follow = thread_view.transcript_view.finish_copy(
                 &thread_view.transcript_cells,
                 completion,
@@ -126,6 +124,9 @@ impl App {
                 self.transcript_view.finish_select_copy();
                 self.backtrack.select_exit_key = pending_exit_key;
             }
+        }
+        if let Some(redraw_after) = redraw_after.filter(|delay| !delay.is_zero()) {
+            tui.frame_requester().schedule_frame_in(redraw_after);
         }
         let reset = matches!(event, TuiEvent::FocusLost | TuiEvent::Resume);
         if !composer_visible || reset {

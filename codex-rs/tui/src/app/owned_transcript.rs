@@ -1690,7 +1690,9 @@ impl App {
                 );
                 thread_view.transcript_view
                     .show_copy_feedback(&result, text.chars().count());
-                let _ = thread_view.transcript_view.show_code_copy_result(&result);
+                if let Some(redraw_after) = thread_view.transcript_view.show_code_copy_result(&result) {
+                    tui.frame_requester().schedule_frame_in(redraw_after);
+                }
             } else if let Some((characters, result)) = thread_view.transcript_view.copy_action(
                 tui,
                 &thread_view.transcript_cells,
