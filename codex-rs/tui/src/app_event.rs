@@ -383,6 +383,7 @@ pub(crate) enum AppEvent {
     OpenAgentsOverviewFromKey(crate::key_hint::KeyBinding),
     /// Suppress held navigation while the modal hands focus back to a task.
     GuardAgentsTaskKey(crate::key_hint::KeyBinding),
+    OpenOutputs,
     ShowMoreAgentsOverview,
     SearchAgentsOverview(Uuid, usize),
     AgentsOverviewSearchPage {

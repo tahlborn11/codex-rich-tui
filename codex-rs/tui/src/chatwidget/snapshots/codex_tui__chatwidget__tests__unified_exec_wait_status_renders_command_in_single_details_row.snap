@@ -1,5 +1,6 @@
 ---
 source: tui/src/chatwidget/tests/exec_flow.rs
+assertion_line: 1227
 expression: normalize_snapshot_paths(rendered)
 ---
 • Running cargo test -p codex-core -- --exact

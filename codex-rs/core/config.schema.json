@@ -5909,6 +5909,7 @@
               "move_divider_right": null,
               "open_agents": null,
               "open_external_editor": null,
+              "open_outputs": null,
               "open_transcript": null,
               "queue": null,
               "resize_panes": null,
@@ -5924,6 +5925,18 @@
               "toggle_vim_mode": null
             },
             "list": {
+              "accept": null,
+              "cancel": null,
+              "jump_bottom": null,
+              "jump_top": null,
+              "move_down": null,
+              "move_left": null,
+              "move_right": null,
+              "move_up": null,
+              "page_down": null,
+              "page_up": null
+            },
+            "outputs": {
               "accept": null,
               "cancel": null,
               "jump_bottom": null,
@@ -6951,6 +6964,14 @@
           ],
           "description": "Open the external editor for the current draft."
         },
+        "open_outputs": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/KeybindingsSpec"
+            }
+          ],
+          "description": "Open the current conversation output browser."
+        },
         "open_transcript": {
           "allOf": [
             {
@@ -7195,6 +7216,7 @@
             "move_divider_right": null,
             "open_agents": null,
             "open_external_editor": null,
+            "open_outputs": null,
             "open_transcript": null,
             "queue": null,
             "resize_panes": null,
@@ -7211,6 +7233,25 @@
           }
         },
         "list": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/TuiListKeymap"
+            }
+          ],
+          "default": {
+            "accept": null,
+            "cancel": null,
+            "jump_bottom": null,
+            "jump_top": null,
+            "move_down": null,
+            "move_left": null,
+            "move_right": null,
+            "move_up": null,
+            "page_down": null,
+            "page_up": null
+          }
+        },
+        "outputs": {
           "allOf": [
             {
               "$ref": "#/definitions/TuiListKeymap"

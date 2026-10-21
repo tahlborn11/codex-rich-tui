@@ -114,6 +114,9 @@ impl super::ChatComposer {
             status_line_enabled: self.footer.status_line_enabled,
             key_hints: FooterKeyHints {
                 agents: self.agents_navigation_hint().map(Into::into),
+                outputs: self
+                    .outputs_navigation_available()
+                    .then_some(key_hint::plain(KeyCode::Right).into()),
                 toggle_shortcuts: self.footer.toggle_shortcuts_key,
                 shortcut_guide: self.footer.shortcut_guide_keys,
                 queue: self.footer.queue_key.filter(|_| !self.persistent_turn),

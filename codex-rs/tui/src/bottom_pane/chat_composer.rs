@@ -1,5 +1,6 @@
 //! Numeric Vim prefixes stay in the textarea and keep counted operators in one undo transaction.
 //! Explicit paste and removing the shell prefix cancel bare counts before starting their edits.
+//! Plain Right opens Outputs only from an empty, focused prompt; editor remaps and input popups take priority.
 //! The chat composer is the bottom-pane text input state machine.
 //! Opening an editable Cloud mention query requests a background plugin catalog refresh.
 //! Rich registers retain original payloads across draft clears and composer replacement;
@@ -4059,6 +4060,9 @@ impl ChatComposer {
             return false;
         }
 
+        if self.handle_outputs_navigation(*key_event) {
+            return true;
+        }
         if self.handle_agents_navigation(*key_event) {
             return true;
         }
@@ -5197,7 +5201,7 @@ mod tests {
         let mut hint_row: Option<(u16, String)> = None;
         for y in 0..area.height {
             let row = row_to_string(y);
-            if row.contains("? for shortcuts") {
+            if row.contains("→ for outputs") {
                 hint_row = Some((y, row));
                 break;
             }
