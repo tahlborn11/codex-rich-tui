@@ -1,5 +1,6 @@
 ---
 source: tui/src/keymap_setup.rs
+assertion_line: 1344
 expression: "render_picker(params, 120)"
 ---
 
@@ -12,6 +13,7 @@ expression: "render_picker(params, 120)"
   Type to search shortcuts
 
 › Global       - Open Agents                unbound
+  Global       - Open Outputs               unbound
   Global       * Open Transcript            ctrl-t, ctrl-x ctrl-t
   Global         Find Transcript            f3
   Global         Focus Activity             f4

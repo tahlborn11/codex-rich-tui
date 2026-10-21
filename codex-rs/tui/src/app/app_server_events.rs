@@ -356,6 +356,7 @@ impl App {
                 {
                     return;
                 }
+                self.cancel_outputs();
                 if self.begin_reconnect() {
                     return;
                 }
@@ -873,6 +874,19 @@ impl App {
             // A shared server may deliver a request owned by another client.
             return;
         }
+        if thread_id == self.current_displayed_thread_id()
+            && matches!(
+                request,
+                ServerRequest::CommandExecutionRequestApproval { .. }
+                    | ServerRequest::FileChangeRequestApproval { .. }
+                    | ServerRequest::PermissionsRequestApproval { .. }
+                    | ServerRequest::ToolRequestUserInput { .. }
+                    | ServerRequest::McpServerElicitationRequest { .. }
+            )
+        {
+            self.cancel_outputs();
+        }
+
         if let Some((kind, _)) =
             thread_id.and_then(|id| self.threads.temporary_structured_requests.get(&id))
         {
