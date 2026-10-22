@@ -500,6 +500,9 @@ impl App {
                 /*displayed*/ true,
             );
         }
+        if let ServerNotification::ItemCompleted(completed) = &notification {
+            self.record_output_branch_creations(app_server_client, completed);
+        }
 
         if let ServerNotification::ThreadStarted(started) = &notification
             && let SessionSource::SubAgent(SubAgentSource::ThreadSpawn {
