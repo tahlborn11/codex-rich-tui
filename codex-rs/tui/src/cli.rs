@@ -22,6 +22,9 @@ pub struct Cli {
 
     #[clap(skip)]
     pub(crate) terminal_resume: Option<crate::terminal_resume::Launch>,
+    /// Internal: packaged Rich clients must not run a credential-writing backend.
+    #[clap(skip)]
+    pub official_backend_required: bool,
 
     /// Optional user prompt to start the session.
     #[arg(value_name = "PROMPT", value_hint = clap::ValueHint::Other)]
