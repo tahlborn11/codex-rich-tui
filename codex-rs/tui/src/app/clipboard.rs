@@ -124,6 +124,8 @@ impl App {
                         thread.transcript_view.finish_select_copy();
                     }
                 }
+                redraw_after =
+                    redraw_after.or(companion.view.finish_code_copy(completion, visible));
             }
             let parent = self.sidebar_parent();
             let panel_visible = current && self.conversation_frame.panel_area().is_some();
