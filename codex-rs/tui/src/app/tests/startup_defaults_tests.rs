@@ -574,6 +574,20 @@ requires_openai_auth = false
                 Some(ReasoningEffortConfig::Medium)
             );
         }
+        if matches!(
+            choice,
+            "saved_managed" | "managed_embedded" | "managed_daemon" | "managed_remote"
+        ) {
+            assert_eq!(
+                started.session.model, "server-model",
+                "authoritative saved server model must precede managed defaults: {choice}"
+            );
+            assert_eq!(
+                started.session.reasoning_effort,
+                Some(ReasoningEffortConfig::High),
+                "authoritative saved server effort must precede managed defaults: {choice}"
+            );
+        }
         let starts = recorded_params(&requests, "thread/start");
         assert_eq!(starts.len(), 1, "{choice}");
         match choice {
