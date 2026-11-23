@@ -5,7 +5,7 @@ expression: "format!(\"{composer}\\n\\n{exit}\")"
 › Viewing sub-agent — direct input is disabled
 
   GPT-6.3-Astra default · /tmp/project · child-1 [worker]
-  ← for agents · ? for shortcuts
+  ← for agents · → for outputs · ? for shortcuts
 
 To continue this session, run:
   codex resume ROOT_ID

@@ -5,7 +5,7 @@ expression: "format!(\"{composer}\\n\\n{exit}\")"
 › Ask Codex to do anything
 
   GPT-6.3-Astra default · /tmp/project · child-0 [worker]
-  ← for agents · ? for shortcuts
+  ← for agents · → for outputs · ? for shortcuts
 
 To continue this session, run:
   codex resume CHILD_ID
