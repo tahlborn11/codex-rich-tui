@@ -63,10 +63,27 @@ impl App {
         let current = tui.is_owned_screen() && self.overlay.is_none();
         let mut redraw_after = None;
         if let Some(completion) = tui.clipboard.poll() {
+            let overlay_was_select_mode = matches!(
+                self.overlay.as_ref(),
+                Some(Overlay::Transcript(overlay)) if overlay.is_select_mode()
+            );
             redraw_after = self
                 .overlay
                 .as_mut()
                 .and_then(|overlay| overlay.finish_clipboard(completion));
+            let overlay_select_mode_closed = overlay_was_select_mode
+                && matches!(
+                    self.overlay.as_ref(),
+                    Some(Overlay::Transcript(overlay))
+                        if !overlay.is_select_mode() || overlay.is_done()
+                );
+            if overlay_was_select_mode
+                && let Some(key) = self
+                    .backtrack
+                    .finish_pending_select_exit_key(completion.0, overlay_select_mode_closed)
+            {
+                self.backtrack.select_exit_key = Some(key);
+            }
             if let Some(characters) = self.chat_widget.finish_clipboard(completion, current) {
                 self.transcript_view
                     .show_copy_feedback(&completion.1, characters);

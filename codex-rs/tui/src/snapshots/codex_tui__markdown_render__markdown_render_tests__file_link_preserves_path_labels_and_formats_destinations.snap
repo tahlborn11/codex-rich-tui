@@ -29,19 +29,19 @@ guide.md (guide.md#L12)
 first
 second (guide.md)
 
-• # Guide
+• Guide
   Map (guide.md#L2-L4) details
 
-• # Explicit
+• Explicit
   Map (./guide.md:2-4) details
 
-• # Inline
+• Inline
   Map details
 
-• # Plain
+• Plain
   Map details
 
-• # Source
+• Source
   source.rs:2-4 notes
 
 A (a)B (b)

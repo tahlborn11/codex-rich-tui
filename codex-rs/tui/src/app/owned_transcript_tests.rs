@@ -849,24 +849,42 @@ async fn narrow_owned_transcript_uses_full_width_with_a_pet() -> Result<()> {
     let bottom = app.render_owned_transcript(&mut tui, size)?;
     let buffer = crate::custom_terminal::test_support::last_rendered_buffer(&tui.terminal);
     assert!(buffer_text(buffer).contains(&"x".repeat(/*n*/ 60)));
-    for y in 0..bottom.y {
-        for x in width..size.width {
-            assert_eq!(buffer[(x, y)].symbol(), " ");
-        }
-    }
     let text = buffer_text(buffer);
     tui.terminal.virtual_image_base = Some(0x80_0000);
+    let pet = app
+        .chat_widget
+        .ambient_pet_request(Rect::new(0, 0, size.width, size.height), bottom.bottom())
+        .expect("ambient pet draw request");
+    assert_eq!((pet.columns, pet.rows), (9, 5));
     app.render_owned_transcript(&mut tui, size)?;
     let buffer = crate::custom_terminal::test_support::last_rendered_buffer(&tui.terminal);
     assert_eq!(buffer_text(buffer), text);
-    let reserved = buffer
-        .content
-        .chunks(usize::from(size.width))
-        .map(|row| {
-            row[usize::from(width)..]
-                .iter()
-                .map(|cell| {
-                    if cell.diff_option == ratatui::buffer::CellDiffOption::Skip {
+    let skipped = buffer
+        .area
+        .positions()
+        .filter(|position| buffer[*position].diff_option == ratatui::buffer::CellDiffOption::Skip)
+        .collect::<Vec<_>>();
+    assert_eq!(
+        skipped.len(),
+        usize::from(pet.columns) * usize::from(pet.rows)
+    );
+    assert!(
+        skipped
+            .iter()
+            .all(|position| pet.area().contains(*position)),
+        "virtual image reservation escaped the pet area: {skipped:?}"
+    );
+    assert!(
+        pet.area().positions().all(|position| {
+            buffer[position].diff_option == ratatui::buffer::CellDiffOption::Skip
+        })
+    );
+    let pet_area = buffer.area.intersection(pet.area());
+    let reserved = (pet_area.top()..pet_area.bottom())
+        .map(|y| {
+            (pet.area().left()..pet.area().right())
+                .map(|x| {
+                    if buffer[(x, y)].diff_option == ratatui::buffer::CellDiffOption::Skip {
                         '█'
                     } else {
                         ' '

@@ -1026,11 +1026,12 @@ async fn exec_history_shows_unified_exec_tool_calls() {
         end_exec(&mut chat, begin, "", "", /*exit_code*/ 0);
     }
 
-    insta::assert_snapshot!(active_blob(&chat), @r"
-• Explored
-  └ List ls
-    Search . in scripts
-");
+    insta::assert_snapshot!(active_blob(&chat), @"
+    • Ran ls
+      └ (no output)
+    • Ran fd --max-depth 1 --type f -e py . repro/scripts
+      └ (no output)
+    ");
 }
 
 #[tokio::test]

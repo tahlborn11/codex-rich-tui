@@ -3,6 +3,10 @@
 
 #[cfg(target_os = "macos")]
 mod official_peer;
+#[cfg(target_os = "macos")]
+pub use official_peer::SUPPORTED_OFFICIAL_BACKEND_VERSION;
+#[cfg(target_os = "macos")]
+pub use official_peer::is_supported_official_backend_version;
 mod remote;
 mod remote_websocket;
 mod websocket_compression;
