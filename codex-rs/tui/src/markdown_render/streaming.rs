@@ -12,6 +12,7 @@ use super::Options;
 use super::Parser;
 use super::Tag;
 use super::Writer;
+use super::has_closing_code_fence;
 use super::math::MathMarkdown;
 use std::ops::Range;
 use std::path::Path;
@@ -108,8 +109,10 @@ pub(crate) fn render_with_copy_sources(
             parser.mutable_fence_start,
             parser
                 .resizable_fence
-                .filter(|(_, fence_start)| !has_closing_fence(input, *fence_start))
-                .map(|(block_start, _)| block_start),
+                .filter(|(_, range, content_end)| {
+                    !has_closing_code_fence(input, range.clone(), *content_end)
+                })
+                .map(|(block_start, _, _)| block_start),
         ]
         .into_iter()
         .flatten()
@@ -125,8 +128,8 @@ struct TopLevelBlockTracker<I> {
     last_start: usize,
     first_is_html: bool,
     mutable_fence_start: Option<usize>,
-    /// Final framed fence plus its exact opening delimiter offset.
-    resizable_fence: Option<(usize, usize)>,
+    /// Final framed fence, its full parser range, and the end of its code text.
+    resizable_fence: Option<(usize, Range<usize>, Option<usize>)>,
 }
 
 impl<'a, I> Iterator for TopLevelBlockTracker<I>
@@ -157,9 +160,15 @@ where
             if has_mutable_rendering {
                 self.mutable_fence_start.get_or_insert(self.last_start);
             } else if has_resizable_panel {
-                self.resizable_fence
-                    .get_or_insert((self.last_start, range.start));
+                self.resizable_fence = Some((self.last_start, range.clone(), None));
             }
+        }
+        if matches!(&event, Event::Text(_))
+            && let Some((_, fence_range, content_end)) = self.resizable_fence.as_mut()
+            && fence_range.start <= range.start
+            && range.end <= fence_range.end
+        {
+            *content_end = Some(range.end);
         }
         match event {
             Event::Start(_) => self.depth += 1,
@@ -168,40 +177,4 @@ where
         }
         Some((event, range))
     }
-}
-
-fn has_closing_fence(input: &str, source_start: usize) -> bool {
-    let Some(source) = input.get(source_start..) else {
-        return false;
-    };
-    let mut lines = source.lines();
-    let Some(mut opening) = lines.next().map(str::trim_start) else {
-        return false;
-    };
-    while let Some(remainder) = opening.strip_prefix('>') {
-        opening = remainder.trim_start();
-    }
-    let Some(marker) = opening
-        .chars()
-        .next()
-        .filter(|marker| matches!(marker, '`' | '~'))
-    else {
-        return false;
-    };
-    let marker_len = opening
-        .chars()
-        .take_while(|candidate| *candidate == marker)
-        .count();
-    marker_len >= 3
-        && lines.any(|mut line| {
-            line = line.trim_start();
-            while let Some(remainder) = line.strip_prefix('>') {
-                line = remainder.trim_start();
-            }
-            let count = line
-                .chars()
-                .take_while(|candidate| *candidate == marker)
-                .count();
-            count >= marker_len && line[count..].trim().is_empty()
-        })
 }

@@ -490,17 +490,45 @@ fn prose_preview_resumes_after_fenced_code() {
     assert_eq!(controller.current_tail_lines(), tail);
     controller.push("\n| A | B |\n| --- | --- |\n");
     let (code, _) = controller.on_commit_tick_batch(usize::MAX);
-    let lines = code.unwrap().display_lines(/*width*/ 40);
+    assert!(
+        code.is_none(),
+        "an open resizable frame must stay in the mutable tail"
+    );
+    let tail = controller.current_tail_lines();
+    let control = tail
+        .iter()
+        .find_map(|line| line.source.as_ref()?.control.as_ref());
+    assert!(matches!(
+        control.map(|control| &control.action),
+        Some(crate::terminal_hyperlinks::LineControlAction::CopyCode(code))
+            if code.as_ref() == "> ```\nlet x = 1;\n| A | B |\n| --- | --- |\n"
+    ));
+    let lines = visible_lines(tail);
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.to_string().contains("let x = 1;"))
+    );
+    assert!(!lines.iter().any(|line| line.to_string().contains('╰')));
     insta::assert_debug_snapshot!(lines.iter().map(Line::to_string).collect::<Vec<_>>(), @r#"
     [
-        "• > ```",
-        "  let x = 1;",
-        "  | A | B |",
-        "  | --- | --- |",
+        "╭─ rust ────── ⎘ ╮",
+        "│ > ```          │",
+        "│ let x = 1;     │",
+        "│ | A | B |      │",
+        "│ | --- | --- |  │",
     ]
     "#);
     controller.push("```\n");
-    controller.on_commit_tick_batch(usize::MAX);
+    let (completed, _) = controller.on_commit_tick_batch(usize::MAX);
+    let completed = completed.expect("the actual closing fence commits the complete frame");
+    let completed = completed.display_lines(/*width*/ 40);
+    assert!(
+        completed
+            .iter()
+            .any(|line| line.to_string().contains("let x = 1;"))
+    );
+    assert!(completed.iter().any(|line| line.to_string().contains('╰')));
     controller.push("prose after code");
     assert_eq!(
         visible_lines(controller.current_tail_lines()),
@@ -540,4 +568,47 @@ fn prose_after_a_table_is_previewed_until_another_table_starts() {
     let tail = controller.current_tail_lines();
     controller.push("partial row");
     assert_eq!(controller.current_tail_lines(), tail);
+}
+
+#[test]
+fn later_fenced_panel_in_a_list_stays_mutable_until_its_closer() {
+    let cwd = std::env::temp_dir();
+    let mut controller = StreamController::new(Some(40), &cwd, HistoryRenderMode::Rich);
+    controller.push("- item\n\n  ```rust\n  first\n  ```\n\n  ```rust\n  second\n");
+    let (committed, _) = controller.on_commit_tick_batch(usize::MAX);
+    assert!(
+        committed.is_none(),
+        "the later open panel must keep its containing list mutable"
+    );
+    controller.push("  let longer_value = 1;\n");
+    let (committed, _) = controller.on_commit_tick_batch(usize::MAX);
+    assert!(committed.is_none());
+    let tail = visible_lines(controller.current_tail_lines());
+    assert!(
+        tail.iter()
+            .any(|line| line.to_string().contains("let longer_value = 1;"))
+    );
+    assert_eq!(
+        tail.iter()
+            .filter(|line| line.to_string().contains('╰'))
+            .count(),
+        1
+    );
+    controller.push("  ```\n");
+    let (committed, _) = controller.on_commit_tick_batch(usize::MAX);
+    let lines = committed
+        .expect("both completed panels should commit")
+        .display_lines(40);
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.to_string().contains("let longer_value = 1;"))
+    );
+    assert_eq!(
+        lines
+            .iter()
+            .filter(|line| line.to_string().contains('╰'))
+            .count(),
+        2
+    );
 }

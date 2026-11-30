@@ -717,9 +717,9 @@ async fn reconnect_reconciles_offscreen_pending_profile_before_restoring_permiss
         .filter(|line| line.contains("/compact") || line.contains("/config"))
         .map(str::trim_end)
         .collect::<Vec<_>>();
-    assert_snapshot!(choices.join("\n"), @r"
-      /compact  summarize conversation to prevent hitting the context limit
-    › /config   configure Codex preferences
+    assert_snapshot!(choices.join("\n"), @"
+      /compact    summarize conversation to prevent hitting the context limit
+    › /config     configure Codex preferences
     ");
     app.handle_tui_event(&mut tui, &mut session, TuiEvent::Key(KeyCode::Tab.into()))
         .await?;

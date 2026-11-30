@@ -667,7 +667,10 @@ impl TranscriptOverlay {
         if let Some(id) = self.pending_notice_id {
             if id == completion.0 {
                 self.show_copy_notice(
-                    completion.1.clone().map_err(|error| format!("Copy failed: {error}")),
+                    completion
+                        .1
+                        .clone()
+                        .map_err(|error| format!("Copy failed: {error}")),
                 );
                 notice_changed = true;
             } else if id < completion.0 {

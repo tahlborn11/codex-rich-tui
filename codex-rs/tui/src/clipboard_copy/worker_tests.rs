@@ -873,3 +873,117 @@ fn cancelling_owners_after_poll_drops_deferred_work_without_releasing_worker_ear
     );
     drop(outgoing);
 }
+
+#[tokio::test]
+async fn completed_overlay_copy_preserves_the_select_exit_key() {
+    use crate::clipboard_copy::ClipboardLease;
+    use crate::clipboard_copy::CopyOutcome;
+    use crate::clipboard_copy::CopyStatus;
+    use crate::history_cell::PlainHistoryCell;
+    use crate::keymap::RuntimeKeymap;
+    use crate::pager_overlay::Overlay;
+    use crossterm::event::KeyCode;
+    use crossterm::event::KeyEvent;
+    use crossterm::event::KeyEventKind;
+    use crossterm::event::KeyModifiers;
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    let mut app = crate::app::test_support::make_test_app().await;
+    let mut app_server = crate::start_embedded_app_server_for_picker(&app.config)
+        .await
+        .unwrap();
+    let mut tui = crate::tui::test_support::make_test_tui().unwrap();
+    let (started, started_rx) = mpsc::channel();
+    let (release, released) = mpsc::channel();
+    tui.clipboard
+        .start(
+            tui.frame_requester(),
+            move |_, _, setup| {
+                setup.begin_delivery().unwrap();
+                started.send(()).unwrap();
+                released.recv().unwrap();
+                (Ok(CopyOutcome::Copied(Some(ClipboardLease::test()))), None)
+            },
+            || |_| unreachable!("copy-only clipboard fixture"),
+        )
+        .unwrap();
+    app.overlay = Some(Overlay::new_transcript(
+        vec![Arc::new(PlainHistoryCell::new(vec![
+            "selected text".into(),
+        ]))],
+        RuntimeKeymap::defaults().pager,
+        /*copy_on_select*/ false,
+        /*mouse_scroll_speed*/ 1.0,
+        /*bidi_layout*/ false,
+    ));
+    app.handle_tui_event(&mut tui, &mut app_server, TuiEvent::Draw)
+        .await
+        .unwrap();
+    let Some(Overlay::Transcript(overlay)) = app.overlay.as_mut() else {
+        panic!("expected transcript overlay");
+    };
+    overlay.begin_select_mode();
+    app.handle_tui_event(&mut tui, &mut app_server, TuiEvent::Draw)
+        .await
+        .unwrap();
+
+    app.handle_tui_event(
+        &mut tui,
+        &mut app_server,
+        TuiEvent::Key(KeyEvent::new(KeyCode::Char('v'), KeyModifiers::NONE)),
+    )
+    .await
+    .unwrap();
+
+    let enter = KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE);
+    app.handle_tui_event(&mut tui, &mut app_server, TuiEvent::Key(enter))
+        .await
+        .unwrap();
+    started_rx
+        .recv_timeout(Duration::from_secs(/*secs*/ 5))
+        .unwrap();
+    assert!(tui.clipboard.is_busy());
+    assert!(app.backtrack.pending_select_exit_key.is_some());
+    app.handle_tui_event(
+        &mut tui,
+        &mut app_server,
+        TuiEvent::Key(KeyEvent::new_with_kind(
+            KeyCode::Enter,
+            KeyModifiers::NONE,
+            KeyEventKind::Repeat,
+        )),
+    )
+    .await
+    .unwrap();
+    assert!(app.backtrack.pending_select_exit_key.is_some());
+
+    release.send(()).unwrap();
+    tokio::time::timeout(Duration::from_secs(/*secs*/ 5), async {
+        while tui.clipboard.poll().is_none() {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("clipboard completion should arrive");
+    app.handle_tui_event(&mut tui, &mut app_server, TuiEvent::Draw)
+        .await
+        .unwrap();
+    assert_eq!(
+        app.backtrack.select_exit_key,
+        Some(crate::key_hint::KeyBinding::from_event(enter))
+    );
+    assert_eq!(tui.clipboard.poll(), Some(&(1, Ok(CopyStatus::Confirmed))));
+    app.handle_tui_event(
+        &mut tui,
+        &mut app_server,
+        TuiEvent::Key(KeyEvent::new_with_kind(
+            KeyCode::Enter,
+            KeyModifiers::NONE,
+            KeyEventKind::Release,
+        )),
+    )
+    .await
+    .unwrap();
+    assert!(app.backtrack.select_exit_key.is_none());
+}

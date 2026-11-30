@@ -976,7 +976,7 @@ async fn thread_settings_updated_during_replay_restores_effort_without_animating
         » Ask Codex to do anything
         ────────────────────────────────────────────────────────────────────────────────
           gpt-5.2 ultra
-          ? for shortcuts
+          → for outputs · ? for shortcuts
         ");
 
         // A live change still starts by showing the outgoing Ultra status line.

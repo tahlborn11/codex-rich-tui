@@ -14,21 +14,24 @@ use security_framework::os::macos::code_signing::SecRequirement;
 
 const OPENAI_CODE_REQUIREMENT: &str = "identifier \"codex\" and anchor apple generic and certificate leaf[subject.OU] = \"2DC432GLL2\"";
 
+/// Official package whose wire contracts have been checked against this frontend.
+pub const SUPPORTED_OFFICIAL_BACKEND_VERSION: &str = "0.174.0-alpha.9";
+
+/// Accept only the official build validated for this frontend's upstream baseline.
+pub fn is_supported_official_backend_version(version: &str) -> bool {
+    version == SUPPORTED_OFFICIAL_BACKEND_VERSION
+        && env!("CARGO_PKG_VERSION").split(['-', '+']).next() == Some("0.174.0")
+}
+
 pub(super) fn verify_server_version(version: Option<&str>) -> IoResult<()> {
-    let family = |version: &str| -> Option<(u64, u64)> {
-        let mut parts = version.split(['-', '+']).next()?.split('.');
-        let major = parts.next()?.parse().ok()?;
-        let minor = parts.next()?.parse().ok()?;
-        let _: u64 = parts.next()?.parse().ok()?;
-        (parts.next().is_none()).then_some((major, minor))
-    };
-    if version.and_then(family) != family(env!("CARGO_PKG_VERSION")) {
+    if !version.is_some_and(is_supported_official_backend_version) {
         return Err(Error::new(
             ErrorKind::InvalidData,
             format!(
-                "official backend version {:?} is incompatible with Rich's upstream version {}; update the frontend or official daemon before reconnecting",
+                "official backend version {:?} is incompatible with Rich's upstream version {}; use the validated official backend {}",
                 version,
                 env!("CARGO_PKG_VERSION"),
+                SUPPORTED_OFFICIAL_BACKEND_VERSION,
             ),
         ));
     }
@@ -84,13 +87,23 @@ mod version_tests {
     use super::*;
 
     #[test]
-    fn official_connection_requires_a_reported_matching_version_family() {
-        assert!(verify_server_version(Some("0.171.0")).is_ok());
-        assert!(verify_server_version(Some("0.171.0-alpha.5.1")).is_ok());
+    fn official_connection_requires_the_validated_backend_build() {
+        assert!(verify_server_version(Some("0.174.0-alpha.9")).is_ok());
         assert!(verify_server_version(None).is_err());
-        assert!(verify_server_version(Some("0.166.0")).is_err());
-        assert!(verify_server_version(Some("0.169.0")).is_err());
-        assert!(verify_server_version(Some("0.164.0")).is_err());
-        assert!(verify_server_version(Some("0.171.invalid")).is_err());
+        for version in [
+            "0.164.0",
+            "0.169.0",
+            "0.172.0",
+            "0.174.0-alpha.1",
+            "0.174.0-alpha.5.1",
+            "0.174.0-alpha.7",
+            "0.174.0-alpha.10",
+            "0.174.0",
+            "0.174.9",
+            "0.174.invalid",
+            "0.174.0-alpha.9+rich",
+        ] {
+            assert!(verify_server_version(Some(version)).is_err(), "{version}");
+        }
     }
 }

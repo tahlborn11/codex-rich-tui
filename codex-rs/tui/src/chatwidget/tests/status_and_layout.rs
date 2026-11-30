@@ -3168,7 +3168,11 @@ async fn ambient_pet_only_reserves_composer_text_width() {
     assert_eq!(stream_width_with_pet, stream_width_without_pet);
     assert!(
         with_pet
-            .ambient_pet_draw(Rect::new(0, 0, 80, 24), /*composer_bottom_y*/ 24)
+            .ambient_pet_draw(
+                Rect::new(0, 0, 80, 24),
+                /*composer_bottom_y*/ 24,
+                /*shortcut_hud_area*/ None
+            )
             .is_some()
     );
 
