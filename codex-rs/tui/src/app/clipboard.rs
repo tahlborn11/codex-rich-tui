@@ -71,13 +71,24 @@ impl App {
         let composer_visible = current;
         let composer_visible = composer_visible || self.dot_composer_focused();
         if let Some(completion) = tui.clipboard.poll() {
-            if let Some(redraw_after) = self
-                .overlay
-                .as_mut()
+            let overlay_was_select_mode = matches!(
+                self.overlay.as_ref(),
+                Some(Overlay::Transcript(overlay)) if overlay.is_select_mode()
+            );
+            if let Some(redraw_after) = self.overlay.as_mut()
                 .and_then(|overlay| overlay.finish_clipboard(completion))
                 && !redraw_after.is_zero()
             {
                 tui.frame_requester().schedule_frame_in(redraw_after);
+            }
+            let overlay_select_mode_closed = overlay_was_select_mode
+                && matches!(self.overlay.as_ref(), Some(Overlay::Transcript(overlay))
+                    if !overlay.is_select_mode() || overlay.is_done());
+            if overlay_was_select_mode
+                && let Some(key) = self.backtrack.finish_pending_select_exit_key(
+                    completion.0, overlay_select_mode_closed)
+            {
+                self.backtrack.select_exit_key = Some(key);
             }
             let passive = self
                 .conversation_frame

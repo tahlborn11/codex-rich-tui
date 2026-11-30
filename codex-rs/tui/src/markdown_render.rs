@@ -43,8 +43,8 @@
 //! Inline code and local file paths share the active syntax theme's raw-markup foreground.
 
 use crate::line_truncation::span_width;
-use crate::markdown_copy::MarkdownImage;
 use crate::line_truncation::truncate_line_with_ellipsis_if_overflow;
+use crate::markdown_copy::MarkdownImage;
 use crate::markdown_text_merge::DecodedTextMerge;
 use crate::render::highlight::current_syntax_theme;
 use crate::render::highlight::foreground_color_for_scopes;
@@ -278,9 +278,45 @@ enum CodePanelLine {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 struct FenceDelimiter {
-    marker: char,
-    length: usize,
     source_start: usize,
+}
+
+/// Inspect only the suffix excluded from code text by the CommonMark parser.
+/// A fence-looking line inside the body must remain literal, including quoted delimiters.
+fn has_closing_code_fence(input: &str, range: Range<usize>, content_end: Option<usize>) -> bool {
+    let Some(block) = input.get(range.clone()) else {
+        return false;
+    };
+    let Some(opening) = block.split_inclusive('\n').next() else {
+        return false;
+    };
+    let mut delimiter = opening.trim_start();
+    while let Some(remainder) = delimiter.strip_prefix('>') {
+        delimiter = remainder.trim_start();
+    }
+    let Some(marker @ ('`' | '~')) = delimiter.chars().next() else {
+        return false;
+    };
+    let marker_len = delimiter
+        .chars()
+        .take_while(|candidate| *candidate == marker)
+        .count();
+    let suffix_start = content_end.unwrap_or(range.start + opening.len());
+    let Some(suffix) = input.get(suffix_start..range.end) else {
+        return false;
+    };
+    marker_len >= 3
+        && suffix.lines().any(|mut line| {
+            line = line.trim_start();
+            while let Some(remainder) = line.strip_prefix('>') {
+                line = remainder.trim_start();
+            }
+            let count = line
+                .chars()
+                .take_while(|candidate| *candidate == marker)
+                .count();
+            count >= marker_len && line[count..].trim().is_empty()
+        })
 }
 
 impl IndentContext {
@@ -1504,8 +1540,6 @@ impl<'a, 'policy> Writer<'a, 'policy> {
                         let marker = line.chars().next()?;
                         let length = line.chars().take_while(|ch| *ch == marker).count();
                         (matches!(marker, '`' | '~') && length >= 3).then_some(FenceDelimiter {
-                            marker,
-                            length,
                             source_start: source_range.start,
                         })
                     });
@@ -1546,8 +1580,11 @@ impl<'a, 'policy> Writer<'a, 'policy> {
                 && crate::table_detect::is_markdown_fence_info(&lang, /*marker_len*/ 0);
             let diagram = if preferences::current().mermaid
                 && lang == "mermaid"
-                && mermaid::has_closing_fence(self.input, range, self.code_block_content.end)
-            {
+                && mermaid::has_closing_fence(
+                    self.input,
+                    range.clone(),
+                    self.code_block_content.end,
+                ) {
                 let indent =
                     Self::spans_display_width(&self.prefix_spans(self.pending_marker_line));
                 Some(mermaid::render(
@@ -1590,20 +1627,11 @@ impl<'a, 'policy> Writer<'a, 'policy> {
         self.fence_start = None;
         self.indent_stack.pop();
         let has_closing_fence = self.code_block_fence.take().is_some_and(|fence| {
-            self.input[fence.source_start..]
-                .lines()
-                .skip(1)
-                .any(|mut line| {
-                    line = line.trim_start();
-                    while let Some(remainder) = line.strip_prefix('>') {
-                        line = remainder.trim_start();
-                    }
-                    let marker_count = line
-                        .chars()
-                        .take_while(|marker| *marker == fence.marker)
-                        .count();
-                    marker_count >= fence.length && line[marker_count..].trim().is_empty()
-                })
+            has_closing_code_fence(
+                self.input,
+                fence.source_start..range.end,
+                (!code.is_empty()).then_some(self.code_block_content.end),
+            )
         });
         if self.code_block_chrome == CodeBlockChrome::Fenced {
             // pulldown-cmark emits CodeBlock end at EOF before a closing fence arrives. Flush the

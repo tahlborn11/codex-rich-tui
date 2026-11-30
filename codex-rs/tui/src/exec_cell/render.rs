@@ -514,7 +514,10 @@ impl ExecCell {
             lines.extend(display.lines);
             hidden_details |= display.hidden_details;
         }
-        CommandDisplay { lines, hidden_details }
+        CommandDisplay {
+            lines,
+            hidden_details,
+        }
     }
 
     fn command_call_display(
