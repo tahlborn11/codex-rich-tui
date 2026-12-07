@@ -194,7 +194,7 @@ impl App {
                 })
                 .collect(),
         );
-        view.set_turn_patch(self.chat_widget.output_turn_patch());
+        view.set_turn_patch(self.thread_views.current().chat_widget.output_turn_patch());
         tui.enter_alt_screen()?;
         self.cancel_pending_key_chord();
         self.overlay = Some(Overlay::Outputs(Box::new(view)));
@@ -204,7 +204,7 @@ impl App {
 
     pub(super) fn sync_outputs_turn_patch(&mut self) {
         if let Some(Overlay::Outputs(view)) = &mut self.overlay {
-            view.set_turn_patch(self.chat_widget.output_turn_patch());
+            view.set_turn_patch(self.thread_views.current().chat_widget.output_turn_patch());
         }
     }
 

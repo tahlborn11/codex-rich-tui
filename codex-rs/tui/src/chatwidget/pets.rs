@@ -144,6 +144,7 @@ impl ChatWidget {
         if !self.bottom_pane.no_modal_or_popup_active() {
             return None;
         }
+
         let anchor_bottom_y = match self.local_settings.tui.pet_anchor {
             TuiPetAnchor::Composer => composer_bottom_y,
             TuiPetAnchor::ScreenBottom => area.bottom(),
@@ -152,11 +153,7 @@ impl ChatWidget {
         pet.draw_request(area, anchor_bottom_y)
     }
 
-    pub(crate) fn history_wrap_width(&self, width: u16) -> u16 {
-        self.local_settings.conversation_width(width).max(1)
-    }
-
-    pub(super) fn ambient_pet_composer_reserved_cols(&self) -> u16 {
+    pub(super) fn ambient_pet_wrap_reserved_cols(&self) -> u16 {
         if !self.bottom_pane.no_modal_or_popup_active() {
             return 0;
         }
@@ -165,9 +162,13 @@ impl ChatWidget {
             .filter(|pet| pet.image_enabled())
             .map(|pet| {
                 pet.image_columns()
-                    .saturating_add(AMBIENT_PET_COMPOSER_GAP_COLUMNS)
+                    .saturating_add(AMBIENT_PET_WRAP_GAP_COLUMNS)
             })
             .unwrap_or(0)
+    }
+
+    pub(crate) fn history_wrap_width(&self, width: u16) -> u16 {
+        self.local_settings.conversation_width(width).max(1)
     }
 
     pub(crate) fn pet_picker_preview_draw(&self) -> Option<crate::pets::AmbientPetDraw> {

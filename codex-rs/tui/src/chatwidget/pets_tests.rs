@@ -178,3 +178,22 @@ async fn reloading_pet_policy_hides_the_pet_and_discards_pending_selection() {
     assert!(chat.configured_pet_load_generation.is_some());
     assert!(!chat.finish_pet_selection_loading_popup(request_id));
 }
+
+#[tokio::test]
+async fn hidden_ambient_pet_does_not_reserve_composer_width() {
+    let (mut chat, _tx, _rx, _op_rx) =
+        crate::chatwidget::tests::make_chatwidget_manual_with_sender().await;
+    chat.install_test_ambient_pet_for_tests(/*animations_enabled*/ false);
+    let reserved = chat.ambient_pet_wrap_reserved_cols();
+    assert!(reserved > 0);
+
+    let request_id = chat.show_pet_selection_loading_popup();
+    assert_eq!(chat.ambient_pet_wrap_reserved_cols(), 0);
+    assert!(
+        chat.ambient_pet_request(ratatui::layout::Rect::new(0, 0, 80, 24), 24)
+            .is_none()
+    );
+
+    assert!(chat.finish_pet_selection_loading_popup(request_id));
+    assert_eq!(chat.ambient_pet_wrap_reserved_cols(), reserved);
+}

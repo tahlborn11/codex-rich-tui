@@ -18,6 +18,7 @@ pub(super) async fn bootstrap_server_owned_start(
     app_server: &mut AppServerSession,
     config: &mut Config,
     launch_choices: &mut StartupLaunchChoices,
+    saved: Option<&codex_app_server_protocol::Config>,
     cli_kv_overrides: &[(String, TomlValue)],
     harness_overrides: &ConfigOverrides,
 ) -> Result<AppServerBootstrap> {
@@ -29,10 +30,10 @@ pub(super) async fn bootstrap_server_owned_start(
     apply_managed_new_thread_defaults(
         config,
         app_server.managed_new_thread_defaults(),
-        /*server_config_read*/ true,
+        /*server_config_read*/ saved.is_some(),
         cli_kv_overrides,
         harness_overrides,
     );
-    launch_choices.apply_model_defaults(app_server.managed_new_thread_defaults());
+    launch_choices.apply_model_defaults(app_server.managed_new_thread_defaults(), saved);
     Ok(bootstrap)
 }

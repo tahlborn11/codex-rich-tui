@@ -158,9 +158,8 @@ impl FeatureOverride {
         // line shows the separator only once the thread ID is present.
         terminal.wait_for_screen(" · Ready")?;
         // Submit the command as one paste event, not a partially buffered key burst.
-        terminal.write_input(b"\x1b[200~/status\x1b[201~")?;
-        terminal.wait_for_screen("/status")?;
-        terminal.write_input(b"\r")?;
+        terminal.write_input(b"\x1b[200~/status\x1b[201~\r")?;
+        terminal.wait_for_screen("Session status")?;
         terminal.wait_for_screen("Model:")?;
         ensure!(!terminal.screen_contains("unix://"));
         // No one has accepted since the probe. Even a retry that immediately disconnected

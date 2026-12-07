@@ -2,7 +2,7 @@
 source: tui/src/status/tests.rs
 expression: rendered
 ---
-  >_ OpenAI Codex (v0.174.0+rich)
+  >_ OpenAI Codex (v0.176.0+rich)
 
   Visit https://chatgpt.com/settings/usage for up-to-date
   information on rate limits and credits
