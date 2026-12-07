@@ -339,7 +339,7 @@ impl App {
                         &self.cli_kv_overrides,
                     );
                     if is_new_worktree {
-                        super::new_session::overlay_new_session_defaults(
+                        super::new_session::overlay_startup_defaults(
                             &mut config,
                             &defaults.config,
                             &self.cli_kv_overrides,

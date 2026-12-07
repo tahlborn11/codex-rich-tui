@@ -1130,7 +1130,6 @@ mod tests {
             is_task_running: false,
             queue_submissions: false,
             collaboration_modes_enabled: false,
-            is_wsl: false,
             quit_shortcut_key: key_hint::ctrl(KeyCode::Char('c')),
             status_line_value: None,
             status_line_enabled: false,

@@ -102,7 +102,7 @@ impl App {
                 .or(self.harness_overrides.approvals_reviewer),
         );
         let managed = server.managed_new_thread_defaults();
-        choices.apply_model_defaults(managed);
+        choices.apply_model_defaults(managed, defaults);
         choices.apply_tier_defaults(managed, defaults);
         let selected = |key| launch_value(&config.config_layer_stack, key);
         config.model = choices.model.clone().or_else(|| defaults?.model.clone());

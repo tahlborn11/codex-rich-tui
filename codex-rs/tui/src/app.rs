@@ -1045,9 +1045,10 @@ impl App {
                 && painted.passive.union(painted.focused) == self.workspace_chat_area(size.into())
             {
                 // Update both views before the Command Center can consume pointer movement.
-                if self
+                let thread_view = self.thread_views.current_mut();
+                if thread_view
                     .transcript_view
-                    .handle_mouse(*mouse, &self.transcript_cells)
+                    .handle_mouse(*mouse, &thread_view.transcript_cells)
                     .is_some()
                 {
                     tui.frame_requester().schedule_frame();

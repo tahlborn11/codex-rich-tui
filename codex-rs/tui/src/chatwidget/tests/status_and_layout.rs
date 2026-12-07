@@ -3202,8 +3202,8 @@ async fn ambient_pet_only_reserves_composer_text_width() {
     let disabled_row = buffer_row_containing(disabled_terminal.backend().buffer(), "Minim")
         .expect("disabled-pet composer row should render draft");
 
-    assert!(row_tail_is_blank(&pet_row, /*start_col*/ 89));
-    assert!(!row_tail_is_blank(&disabled_row, /*start_col*/ 89));
+    assert!(row_tail_is_blank(&pet_row, /*start_col*/ 69));
+    assert!(!row_tail_is_blank(&disabled_row, /*start_col*/ 69));
 }
 
 #[tokio::test]

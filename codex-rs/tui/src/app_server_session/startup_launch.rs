@@ -159,14 +159,17 @@ impl StartupLaunchChoices {
 
     pub(crate) fn apply_model_defaults(
         &mut self,
-        defaults: Option<&codex_app_server_protocol::NewThreadModelDefaults>,
+        managed: Option<&codex_app_server_protocol::NewThreadModelDefaults>,
+        saved: Option<&codex_app_server_protocol::Config>,
     ) {
         if self.model.is_none()
             && self.effort.is_none()
-            && let Some(defaults) = defaults
+            && saved
+                .is_none_or(|saved| saved.model.is_none() && saved.model_reasoning_effort.is_none())
+            && let Some(managed) = managed
         {
-            self.model.clone_from(&defaults.model);
-            self.effort = defaults
+            self.model.clone_from(&managed.model);
+            self.effort = managed
                 .model_reasoning_effort
                 .as_ref()
                 .map(|effort| serde_json::json!(effort));

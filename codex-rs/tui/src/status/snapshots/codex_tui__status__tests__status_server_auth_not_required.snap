@@ -2,7 +2,7 @@
 source: tui/src/status/tests.rs
 expression: rendered
 ---
-  >_ OpenAI Codex (v0.174.0+rich)
+  >_ OpenAI Codex (v0.176.0+rich)
 
   Model:           gpt-5.6-sol (reasoning none, summaries auto)
   Model provider:  server-ollama

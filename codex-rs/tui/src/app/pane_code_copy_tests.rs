@@ -40,20 +40,23 @@ async fn check_passive_code_control(docked_center: bool) -> Result<()> {
     app.local_settings.tui.animations = false;
     let parent = ThreadId::new();
     let child = ThreadId::new();
-    app.active_thread_id = Some(parent);
+    app.bind_thread_view(Some(parent));
     app.primary_thread_id = Some(parent);
     app.transcript_cells = vec![Arc::new(AgentMarkdownCell::new(
         "```rust\nlet main = true;\n```".into(),
         Path::new("/"),
     ))];
-    app.side_threads.insert(child, SideThreadState::new(parent));
+    app.threads
+        .side_threads
+        .insert(child, SideThreadState::new(parent));
     let mut companion = SideCompanion::empty(app.config.cwd.to_path_buf());
     companion.cells = vec![Arc::new(AgentMarkdownCell::new(
         "```rust\nlet passive = true;\n```".into(),
         Path::new("/"),
     ))];
-    app.side_companions.insert(child, companion);
-    app.sidebars
+    app.threads.side_companions.insert(child, companion);
+    app.threads
+        .sidebars
         .entry(Some(parent))
         .or_default()
         .show(SidebarContent::Chat(child), PaneFocus::Main);
@@ -176,7 +179,11 @@ async fn check_passive_code_control(docked_center: bool) -> Result<()> {
         tui.clipboard.is_busy(),
         "the passive control should submit its own copy request"
     );
-    let companion = app.side_companions.get_mut(&child).expect("passive pane");
+    let companion = app
+        .threads
+        .side_companions
+        .get_mut(&child)
+        .expect("passive pane");
     assert_eq!(
         companion.view.selected_text(&companion.cells),
         None,
@@ -219,8 +226,8 @@ async fn check_passive_code_control(docked_center: bool) -> Result<()> {
         .flat_map(|row| {
             (panes.passive.left()..panes.passive.right()).map(move |column| (column, row))
         })
-        .find(|(column, row)| buffer[(*column, *row)].symbol() == "⎘")
-        .expect("passive code block should retain its copy control");
+        .find(|(column, row)| buffer[(*column, *row)].symbol() == "✓")
+        .expect("passive code block should retain successful copy feedback");
     app.handle_tui_event(
         &mut tui,
         &mut app_server,

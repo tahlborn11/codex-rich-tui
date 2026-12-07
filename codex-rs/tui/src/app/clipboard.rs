@@ -123,7 +123,9 @@ impl App {
                 pane.finish_document_copy(completion, panel_visible && parent == *owner);
             }
             let thread_view = self.thread_views.current_mut();
-            let main_redraw_after = thread_view.transcript_view.finish_code_copy(completion, current);
+            let main_redraw_after = thread_view
+                .transcript_view
+                .finish_code_copy(completion, current);
             redraw_after = redraw_after.or(main_redraw_after);
             let follow = thread_view.transcript_view.finish_copy(
                 &thread_view.transcript_cells,

@@ -384,6 +384,15 @@ impl ChatWidget {
         {
             RenderableItem::Owned(Box::new(BlockedThreadNotice { widget: self, view }))
         } else {
+            let right_reserve = if self
+                .bottom_pane
+                .selected_index_for_active_view(crate::app::AGENTS_OVERVIEW_VIEW_ID)
+                .is_some()
+            {
+                0
+            } else {
+                self.ambient_pet_wrap_reserved_cols()
+            };
             options.rendered_selection = Some(&self.rendered_selection);
             options.image_previews = self.composer_images.as_ref();
             if self.turn_lifecycle.agent_turn_running

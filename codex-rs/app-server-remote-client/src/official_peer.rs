@@ -15,12 +15,12 @@ use security_framework::os::macos::code_signing::SecRequirement;
 const OPENAI_CODE_REQUIREMENT: &str = "identifier \"codex\" and anchor apple generic and certificate leaf[subject.OU] = \"2DC432GLL2\"";
 
 /// Official package whose wire contracts have been checked against this frontend.
-pub const SUPPORTED_OFFICIAL_BACKEND_VERSION: &str = "0.174.0-alpha.9";
+pub const SUPPORTED_OFFICIAL_BACKEND_VERSION: &str = "0.176.0-alpha.35";
 
 /// Accept only the official build validated for this frontend's upstream baseline.
 pub fn is_supported_official_backend_version(version: &str) -> bool {
     version == SUPPORTED_OFFICIAL_BACKEND_VERSION
-        && env!("CARGO_PKG_VERSION").split(['-', '+']).next() == Some("0.174.0")
+        && env!("CARGO_PKG_VERSION").split(['-', '+']).next() == Some("0.176.0")
 }
 
 pub(super) fn verify_server_version(version: Option<&str>) -> IoResult<()> {
@@ -88,20 +88,22 @@ mod version_tests {
 
     #[test]
     fn official_connection_requires_the_validated_backend_build() {
-        assert!(verify_server_version(Some("0.174.0-alpha.9")).is_ok());
+        assert!(verify_server_version(Some("0.176.0-alpha.35")).is_ok());
         assert!(verify_server_version(None).is_err());
         for version in [
             "0.164.0",
             "0.169.0",
             "0.172.0",
-            "0.174.0-alpha.1",
-            "0.174.0-alpha.5.1",
-            "0.174.0-alpha.7",
-            "0.174.0-alpha.10",
-            "0.174.0",
+            "0.176.0-alpha.1",
+            "0.176.0-alpha.5.1",
+            "0.176.0-alpha.7",
+            "0.176.0-alpha.10",
+            "0.174.0-alpha.9",
+            "0.176.0-alpha.36",
+            "0.176.0",
             "0.174.9",
             "0.174.invalid",
-            "0.174.0-alpha.9+rich",
+            "0.176.0-alpha.35+rich",
         ] {
             assert!(verify_server_version(Some(version)).is_err(), "{version}");
         }

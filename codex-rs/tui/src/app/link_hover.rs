@@ -142,7 +142,7 @@ impl App {
                 .conversation_frame
                 .side_pane()
                 .filter(|panes| panes.passive.contains((mouse.column, mouse.row).into()))
-                .and_then(|panes| self.side_companions.get(&panes.passive_thread))
+                .and_then(|panes| self.threads.side_companions.get(&panes.passive_thread))
                 .is_some_and(|companion| {
                     companion
                         .view

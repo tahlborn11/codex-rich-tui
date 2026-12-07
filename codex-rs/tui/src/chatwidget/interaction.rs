@@ -663,6 +663,7 @@ impl ChatWidget {
         match choices.as_slice() {
             [] => self.add_error_message("No fenced code block to copy".into()),
             [(label, content)] => self.app_event_tx.send(AppEvent::CopySelection {
+                feedback: None,
                 text: Arc::clone(content),
                 label: label.clone(),
                 format: crate::clipboard_copy::CopyFormat::PlainText,
@@ -680,6 +681,7 @@ impl ChatWidget {
                             description,
                             actions: vec![Box::new(move |tx| {
                                 tx.send(AppEvent::CopySelection {
+                                    feedback: None,
                                     text: Arc::clone(&text),
                                     label: label.clone(),
                                     format: crate::clipboard_copy::CopyFormat::PlainText,
@@ -712,6 +714,7 @@ impl ChatWidget {
             .and_then(crate::markdown_code_blocks::last_fenced_code_block);
         match code {
             Some(code) => self.app_event_tx.send(AppEvent::CopySelection {
+                feedback: None,
                 text: Arc::from(code),
                 label: "last code block".into(),
                 format: crate::clipboard_copy::CopyFormat::PlainText,

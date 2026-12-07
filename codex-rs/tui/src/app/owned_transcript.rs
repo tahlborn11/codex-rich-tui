@@ -1684,13 +1684,14 @@ impl App {
         if !matches!(action, ViewAction::ExitSelectMode) {
             let thread_view = self.thread_views.current_mut();
             if let ViewAction::CopyCode(text) = &action {
-                let result = tui.copy_transcript_selection(
-                    text,
-                    crate::clipboard_copy::CopyFormat::PlainText,
-                );
-                thread_view.transcript_view
+                let result = tui
+                    .copy_transcript_selection(text, crate::clipboard_copy::CopyFormat::PlainText);
+                thread_view
+                    .transcript_view
                     .show_copy_feedback(&result, text.chars().count());
-                if let Some(redraw_after) = thread_view.transcript_view.show_code_copy_result(&result) {
+                if let Some(redraw_after) =
+                    thread_view.transcript_view.show_code_copy_result(&result)
+                {
                     tui.frame_requester().schedule_frame_in(redraw_after);
                 }
             } else if let Some((characters, result)) = thread_view.transcript_view.copy_action(

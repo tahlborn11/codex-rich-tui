@@ -314,6 +314,9 @@ async fn fresh_startup_uses_server_defaults_with_explicit_and_managed_precedence
         ("profile_model", false, Some("profile-model"), None, None),
         ("profile_effort", false, None, Some("low"), None),
         ("managed", true, Some("managed-model"), Some("medium"), None),
+        ("saved_managed", true, None, None, None),
+        ("saved_model_managed", true, None, None, None),
+        ("saved_effort_managed", true, None, None, None),
     ]
     .into_iter()
     .chain(
@@ -323,15 +326,7 @@ async fn fresh_startup_uses_server_defaults_with_explicit_and_managed_precedence
             "managed_remote",
             "managed_preset",
         ]
-        .map(|choice| {
-            (
-                choice,
-                true,
-                Some("managed-model"),
-                Some("medium"),
-                Some("openai"),
-            )
-        }),
+        .map(|choice| (choice, true, None, None, Some("openai"))),
     ) {
         let client_home = tempdir()?;
         let server_home = tempdir()?;
@@ -354,6 +349,8 @@ requires_openai_auth = false
             server_home.path().join("config.toml"),
             match choice {
                 "managed" => "",
+                "saved_model_managed" => "model = \"server-model\"\n",
+                "saved_effort_managed" => "model_reasoning_effort = \"high\"\n",
                 "kv_reviewer" => {
                     "model = \"server-model\"\napproval_policy = { granular = { sandbox_approval = false, rules = false, request_permissions = true, mcp_elicitations = false } }\n"
                 }
@@ -515,6 +512,7 @@ requires_openai_auth = false
                 &mut server,
                 &mut config,
                 &mut launch_choices,
+                Some(&defaults.config),
                 &cli_kv_overrides,
                 &harness_overrides,
             )
@@ -567,7 +565,7 @@ requires_openai_auth = false
             assert_eq!(started.session.model_provider_id, "ollama");
             assert_eq!(started.session.model, "local-model");
         }
-        if choice.starts_with("managed_") {
+        if choice == "managed" {
             assert_eq!(started.session.model, "managed-model");
             assert_eq!(
                 started.session.reasoning_effort,
@@ -576,7 +574,11 @@ requires_openai_auth = false
         }
         if matches!(
             choice,
-            "saved_managed" | "managed_embedded" | "managed_daemon" | "managed_remote"
+            "saved_managed"
+                | "managed_embedded"
+                | "managed_daemon"
+                | "managed_remote"
+                | "managed_preset"
         ) {
             assert_eq!(
                 started.session.model, "server-model",
@@ -587,6 +589,18 @@ requires_openai_auth = false
                 Some(ReasoningEffortConfig::High),
                 "authoritative saved server effort must precede managed defaults: {choice}"
             );
+        }
+        if choice == "saved_model_managed" {
+            assert_eq!(started.session.model, "server-model");
+            assert_eq!(started.session.reasoning_effort, None);
+        }
+        if choice == "saved_effort_managed" {
+            assert_eq!(
+                started.session.reasoning_effort,
+                Some(ReasoningEffortConfig::High)
+            );
+            assert_ne!(started.session.model, "managed-model");
+            assert_ne!(started.session.model, "client-model");
         }
         let starts = recorded_params(&requests, "thread/start");
         assert_eq!(starts.len(), 1, "{choice}");

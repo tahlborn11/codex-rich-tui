@@ -435,7 +435,7 @@ async fn outputs_preserves_draft_and_does_not_switch_threads() -> Result<()> {
     let mut server = start_config_write_test_app_server(&app).await?;
     let mut tui = crate::tui::test_support::make_test_tui()?;
     let thread = ThreadId::new();
-    app.active_thread_id = Some(thread);
+    app.bind_thread_view(Some(thread));
     app.chat_widget
         .apply_external_edit("keep this draft".into());
     app.handle_event(&mut tui, &mut server, AppEvent::OpenOutputs)
@@ -461,10 +461,10 @@ async fn outputs_closes_and_consumes_input_when_displayed_thread_changes() -> Re
     let (mut app, _events, mut ops) = make_test_app_with_channels().await;
     let mut server = start_config_write_test_app_server(&app).await?;
     let mut tui = crate::tui::test_support::make_test_tui()?;
-    app.active_thread_id = Some(ThreadId::new());
+    app.bind_thread_view(Some(ThreadId::new()));
     app.handle_event(&mut tui, &mut server, AppEvent::OpenOutputs)
         .await?;
-    app.active_thread_id = Some(ThreadId::new());
+    app.bind_thread_view(Some(ThreadId::new()));
     press_key(&mut app, &mut tui, &mut server, KeyCode::Enter).await?;
     assert!(app.overlay.is_none());
     assert!(ops.try_recv().is_err());
@@ -476,7 +476,7 @@ async fn outputs_closes_without_answering_a_new_modal() -> Result<()> {
     let (mut app, _events, mut ops) = make_test_app_with_channels().await;
     let mut server = start_config_write_test_app_server(&app).await?;
     let mut tui = crate::tui::test_support::make_test_tui()?;
-    app.active_thread_id = Some(ThreadId::new());
+    app.bind_thread_view(Some(ThreadId::new()));
     app.handle_event(&mut tui, &mut server, AppEvent::OpenOutputs)
         .await?;
     app.chat_widget

@@ -495,6 +495,7 @@ impl App {
                         &mut app_server,
                         &mut config,
                         &mut launch_choices,
+                        startup_config.as_ref().map(|defaults| &defaults.config),
                         &cli_kv_overrides,
                         &harness_overrides,
                     ),
@@ -515,7 +516,10 @@ impl App {
             );
         }
         if fresh_start {
-            launch_choices.apply_model_defaults(app_server.managed_new_thread_defaults());
+            launch_choices.apply_model_defaults(
+                app_server.managed_new_thread_defaults(),
+                startup_config.as_ref().map(|defaults| &defaults.config),
+            );
             launch_choices.apply_tier_defaults(
                 app_server.managed_new_thread_defaults(),
                 startup_config.as_ref().map(|d| &d.config),
