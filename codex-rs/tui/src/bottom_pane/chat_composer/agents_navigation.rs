@@ -112,9 +112,9 @@ impl ChatComposer {
 impl ChatComposer {
     pub(super) fn outputs_navigation_available(&self) -> bool {
         let move_right = if self.draft.textarea.is_vim_normal_mode() {
-            &self.vim_normal_keymap.move_right
+            &self.keymap.vim_normal.move_right
         } else {
-            &self.editor_keymap.move_right
+            &self.keymap.editor.move_right
         };
         move_right.is_pressed(KeyCode::Right.into())
             && self.has_focus

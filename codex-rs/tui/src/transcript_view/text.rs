@@ -447,6 +447,31 @@ impl TextLayout {
         }
     }
 
+    /// Whether Unicode word segmentation treats the source boundary as part of one word.
+    pub(super) fn word_continues_to(&self, next: &Self) -> bool {
+        let (Some(previous), Some(next)) = (self.logical.last(), next.logical.first()) else {
+            return false;
+        };
+        let previous = &previous.origin;
+        let next = &next.origin;
+        if previous.range.is_empty()
+            || next.range.is_empty()
+            || !Arc::ptr_eq(&previous.text, &next.text)
+            || previous.range.end > next.range.start
+        {
+            return false;
+        }
+        previous
+            .text
+            .split_word_bound_indices()
+            .any(|(start, word)| {
+                let end = start + word.len();
+                word.chars().any(char::is_alphanumeric)
+                    && start < previous.range.end
+                    && next.range.start < end
+            })
+    }
+
     fn logical_sources(&self) -> impl Iterator<Item = (usize, &LogicalLineSource)> {
         self.logical.iter().scan(0, |offset, line| {
             let start = *offset;
@@ -752,6 +777,15 @@ impl TextLayout {
                     row.content_width = width;
                     row.first_column += frame.text_left;
                     row.prefix_columns += frame.text_left;
+                    let gutter = u16::try_from(frame.text_left).unwrap_or(u16::MAX);
+                    if let Some(panel) = &mut row.panel {
+                        panel.start_column = panel.start_column.saturating_add(gutter);
+                    }
+                    if let Some(control) = &mut row.control {
+                        control.columns.start =
+                            control.columns.start.saturating_add(frame.text_left);
+                        control.columns.end = control.columns.end.saturating_add(frame.text_left);
+                    }
                     row
                 } else {
                     let edge = if i < before_len { 0 } else { self.text.len() };
@@ -765,6 +799,8 @@ impl TextLayout {
                         prefix_columns: 0,
                         marker_only: false,
                         tabs: Default::default(),
+                        panel: None,
+                        control: None,
                     }
                 }
             })

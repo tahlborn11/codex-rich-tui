@@ -138,10 +138,9 @@ impl App {
                 .conversation_frame
                 .side_pane()
                 .filter(|panes| panes.passive.contains((mouse.column, mouse.row).into()))
-                .and_then(|panes| self.threads.side_companions.get(&panes.passive_thread))
-                .is_some_and(|companion| {
-                    companion
-                        .view
+                .and_then(|panes| self.view_for_thread(panes.passive_thread))
+                .is_some_and(|view| {
+                    view.transcript_view
                         .has_inline_control_at(mouse.column, mouse.row)
                 })
     }

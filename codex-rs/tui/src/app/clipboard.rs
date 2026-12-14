@@ -70,23 +70,27 @@ impl App {
         let current = tui.is_owned_screen() && composer_open;
         let composer_visible = current;
         let composer_visible = composer_visible || self.dot_composer_focused();
+        let frame_requester = tui.frame_requester();
         if let Some(completion) = tui.clipboard.poll() {
             let overlay_was_select_mode = matches!(
                 self.overlay.as_ref(),
                 Some(Overlay::Transcript(overlay)) if overlay.is_select_mode()
             );
-            if let Some(redraw_after) = self.overlay.as_mut()
+            if let Some(redraw_after) = self
+                .overlay
+                .as_mut()
                 .and_then(|overlay| overlay.finish_clipboard(completion))
                 && !redraw_after.is_zero()
             {
-                tui.frame_requester().schedule_frame_in(redraw_after);
+                frame_requester.schedule_frame_in(redraw_after);
             }
             let overlay_select_mode_closed = overlay_was_select_mode
                 && matches!(self.overlay.as_ref(), Some(Overlay::Transcript(overlay))
                     if !overlay.is_select_mode() || overlay.is_done());
             if overlay_was_select_mode
-                && let Some(key) = self.backtrack.finish_pending_select_exit_key(
-                    completion.0, overlay_select_mode_closed)
+                && let Some(key) = self
+                    .backtrack
+                    .finish_pending_select_exit_key(completion.0, overlay_select_mode_closed)
             {
                 self.backtrack.select_exit_key = Some(key);
             }
@@ -114,10 +118,11 @@ impl App {
                     &mut *selection;
                 view.finish_copy(cells, completion, current && focused);
                 let visible = current && (focused || key == passive);
-                if let Some(redraw_after) = thread.transcript_view.finish_code_copy(completion, visible)
+                if let Some(redraw_after) =
+                    thread.transcript_view.finish_code_copy(completion, visible)
                     && !redraw_after.is_zero()
                 {
-                    tui.frame_requester().schedule_frame_in(redraw_after);
+                    frame_requester.schedule_frame_in(redraw_after);
                 }
                 let follow = thread.transcript_view.finish_copy(
                     &thread.transcript_cells,
@@ -135,8 +140,6 @@ impl App {
                         thread.transcript_view.finish_select_copy();
                     }
                 }
-                redraw_after =
-                    redraw_after.or(companion.view.finish_code_copy(completion, visible));
             }
             let parent = self.sidebar_parent();
             let panel_visible = current && self.conversation_frame.panel_area().is_some();
@@ -180,3 +183,7 @@ impl App {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "clipboard_tests.rs"]
+mod tests;

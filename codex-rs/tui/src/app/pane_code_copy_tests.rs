@@ -1,12 +1,12 @@
 //! Regression coverage for inline code controls in an unfocused side pane.
 
-use super::side_companion::SideCompanion;
 use super::sidebar::PaneFocus;
 use super::sidebar::SidebarContent;
 use super::test_support::enable_side_retention;
 use super::test_support::make_test_app;
 use super::test_support::side_frame;
 use super::*;
+use crate::chatwidget::tests::make_chatwidget_manual_with_sender;
 use crate::history_cell::AgentMarkdownCell;
 use crossterm::event::MouseButton;
 use crossterm::event::MouseEvent;
@@ -41,7 +41,7 @@ async fn check_passive_code_control(docked_center: bool) -> Result<()> {
     let parent = ThreadId::new();
     let child = ThreadId::new();
     app.bind_thread_view(Some(parent));
-    app.primary_thread_id = Some(parent);
+    app.bind_task_root(parent);
     app.transcript_cells = vec![Arc::new(AgentMarkdownCell::new(
         "```rust\nlet main = true;\n```".into(),
         Path::new("/"),
@@ -49,12 +49,15 @@ async fn check_passive_code_control(docked_center: bool) -> Result<()> {
     app.threads
         .side_threads
         .insert(child, SideThreadState::new(parent));
-    let mut companion = SideCompanion::empty(app.config.cwd.to_path_buf());
-    companion.cells = vec![Arc::new(AgentMarkdownCell::new(
+    let (child_widget, _, _, _) = make_chatwidget_manual_with_sender().await;
+    let child_key = app.thread_view_key(child);
+    app.insert_attached_widget(child_key, child_widget, app.task_root);
+    app.view_for_thread_mut(child)
+        .expect("passive pane")
+        .transcript_cells = vec![Arc::new(AgentMarkdownCell::new(
         "```rust\nlet passive = true;\n```".into(),
         Path::new("/"),
     ))];
-    app.threads.side_companions.insert(child, companion);
     app.threads
         .sidebars
         .entry(Some(parent))
@@ -179,15 +182,41 @@ async fn check_passive_code_control(docked_center: bool) -> Result<()> {
         tui.clipboard.is_busy(),
         "the passive control should submit its own copy request"
     );
-    let companion = app
-        .threads
-        .side_companions
-        .get_mut(&child)
-        .expect("passive pane");
+    let companion = app.view_for_thread_mut(child).expect("passive pane");
     assert_eq!(
-        companion.view.selected_text(&companion.cells),
+        companion
+            .transcript_view
+            .selected_text(&companion.transcript_cells),
         None,
         "copying code must not create a transcript selection"
+    );
+
+    // Completion dispatch must follow the passive view's thread key. The selected
+    // parent has its own fenced block and must not inherit the passive confirmation.
+    app.finish_clipboard(&mut tui, &TuiEvent::Draw);
+    side_frame(&mut app, &mut tui, size)?;
+    let panes = app
+        .conversation_frame
+        .side_pane()
+        .expect("side pane should be repainted");
+    let buffer = tui.terminal.previous_buffer();
+    let passive_symbols = panes
+        .passive
+        .positions()
+        .map(|position| buffer[position].symbol())
+        .collect::<String>();
+    let focused_symbols = panes
+        .focused
+        .positions()
+        .map(|position| buffer[position].symbol())
+        .collect::<String>();
+    assert!(
+        passive_symbols.contains('✓'),
+        "a visible passive owner must show its own confirmation"
+    );
+    assert!(
+        focused_symbols.contains('⎘') && !focused_symbols.contains('✓'),
+        "the unrelated selected view must not inherit the passive confirmation"
     );
 
     // The passive pane can be redrawn with different geometry before mouse-up.

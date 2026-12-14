@@ -46,9 +46,9 @@ impl TranscriptView {
                 let next = self.move_select_word(
                     cells, cursor, /*backward*/ false, /*to_end*/ false,
                 );
-                if let Some(next) =
-                    next.filter(|next| next.key == cursor.key && next.offset < after.offset)
-                {
+                if let Some(next) = next.filter(|next| {
+                    self.anchor_order(cells, *next) < self.anchor_order(cells, after)
+                }) {
                     // Anchor at the exclusive edge: a one-glyph word can end in
                     // a space hidden by a soft wrap, beyond the last visible glyph.
                     mark.anchor_edges = Some((next, next));
@@ -68,7 +68,9 @@ impl TranscriptView {
                         cells, cursor, /*backward*/ true, /*to_end*/ false,
                     )?,
                     CursorMotion::LineStart => first,
-                    _ if cursor.offset > first.offset => self.before_grapheme(cells, cursor),
+                    _ if self.anchor_order(cells, cursor) > self.anchor_order(cells, first) => {
+                        self.before_grapheme(cells, cursor)
+                    }
                     _ => return None,
                 }
             }

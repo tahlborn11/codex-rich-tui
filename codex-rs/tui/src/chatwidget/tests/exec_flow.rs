@@ -697,13 +697,11 @@ async fn command_activity_flushes_before_user_attention() {
     let second = begin_exec(&mut chat, "call-followup", "printf followup");
     end_exec(&mut chat, second, "followup\n", "", /*exit_code*/ 0);
 
-    chat.handle_request_user_input_now(ToolRequestUserInputParams {
-        thread_id: "thread-1".to_string(),
-        item_id: "input-1".to_string(),
-        turn_id: "turn-1".to_string(),
+    chat.handle_request_user_input_now(crate::bottom_pane::UserInputRequest {
+        request_id: codex_app_server_protocol::RequestId::String("input-1".into()),
+        thread_id: codex_protocol::ThreadId::new(),
         questions: Vec::new(),
         is_blocking: true,
-        auto_resolution_ms: None,
     });
     let cells = drain_insert_history(&mut rx);
     assert_eq!(cells.len(), 2);

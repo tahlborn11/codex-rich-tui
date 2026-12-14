@@ -1900,10 +1900,10 @@ impl Drop for App {
     }
 }
 
-pub(crate) mod terminal_resume;
 #[cfg(test)]
 #[path = "app/pane_code_copy_tests.rs"]
 mod pane_code_copy_tests;
+pub(crate) mod terminal_resume;
 #[cfg(test)]
 pub(super) mod test_support;
 #[cfg(test)]

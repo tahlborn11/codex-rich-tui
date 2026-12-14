@@ -147,7 +147,9 @@ credential_masking = true
                         "cmd": command,
                         "environment_id": "remote",
                         "login": use_login_shell || use_zsh_snapshot,
-                        "yield_time_ms": 1000,
+                        // Login-shell startup can exceed one second during parallel tests.
+                        // Fallback cases assert final output, not early process polling.
+                        "yield_time_ms": if expect_masking { 1000 } else { 10_000 },
                     })
                     .to_string(),
                 ),

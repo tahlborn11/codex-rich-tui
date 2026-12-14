@@ -922,7 +922,7 @@ async fn completed_overlay_copy_preserves_the_select_exit_key() {
         vec![Arc::new(PlainHistoryCell::new(vec![
             "selected text".into(),
         ]))],
-        RuntimeKeymap::defaults().pager,
+        RuntimeKeymap::defaults().pager.clone(),
         /*copy_on_select*/ false,
         /*mouse_scroll_speed*/ 1.0,
         /*bidi_layout*/ false,

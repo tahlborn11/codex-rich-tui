@@ -499,7 +499,9 @@ async fn outputs_preserves_draft_and_does_not_switch_threads() -> Result<()> {
     assert_eq!(
         app.active_keymap_contexts(),
         crate::keymap::KeymapContextSet::new(crate::keymap::KeymapContext::Outputs)
+            .with_voice_toggle(&app.keymap)
     );
+    assert!(app.voice_toggle_pressed(KeyCode::F(8).into()));
     press_key(&mut app, &mut tui, &mut server, KeyCode::Esc).await?;
     assert!(app.overlay.is_none());
     assert_eq!(app.current_displayed_thread_id(), Some(thread));
@@ -508,6 +510,43 @@ async fn outputs_preserves_draft_and_does_not_switch_threads() -> Result<()> {
         "keep this draft"
     );
     assert!(ops.try_recv().is_err());
+    Ok(())
+}
+
+#[tokio::test]
+async fn outputs_voice_toggle_yields_to_editing_and_outputs_bindings() -> Result<()> {
+    let (mut app, _events, _ops) = make_test_app_with_channels().await;
+    let mut server = start_config_write_test_app_server(&app).await?;
+    let mut tui = crate::tui::test_support::make_test_tui()?;
+    let thread = ThreadId::new();
+    app.bind_thread_view(Some(thread));
+    app.handle_event(&mut tui, &mut server, AppEvent::OpenOutputs)
+        .await?;
+
+    let voice = KeyEvent::new(KeyCode::F(8), KeyModifiers::NONE);
+    assert!(app.voice_toggle_pressed(voice));
+
+    press_key(&mut app, &mut tui, &mut server, KeyCode::Char('/')).await?;
+    assert!(matches!(&app.overlay, Some(Overlay::Outputs(view)) if view.is_editing()));
+    assert_eq!(
+        app.active_keymap_contexts(),
+        crate::keymap::KeymapContextSet::raw_key_capture()
+    );
+    assert!(
+        !app.voice_toggle_pressed(voice),
+        "an Outputs query owns function keys while it is editing"
+    );
+
+    press_key(&mut app, &mut tui, &mut server, KeyCode::Esc).await?;
+    assert!(matches!(&app.overlay, Some(Overlay::Outputs(view)) if !view.is_editing()));
+    let keymap: codex_config::types::TuiKeymap =
+        toml::from_str("[outputs]\nmove_down = 'f8'").expect("valid Outputs binding");
+    app.keymap = crate::keymap::RuntimeKeymap::from_config(&keymap)
+        .expect("Outputs binding may overlap the Chat voice binding");
+    assert!(
+        !app.voice_toggle_pressed(voice),
+        "a configured Outputs F8 action must win over the Chat voice toggle"
+    );
     Ok(())
 }
 

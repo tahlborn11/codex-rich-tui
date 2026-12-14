@@ -441,6 +441,7 @@ pub(crate) async fn load_conversation(
         .request_typed(ClientRequest::ThreadTurnsList {
             request_id: RequestId::String(Uuid::new_v4().to_string()),
             params: codex_app_server_protocol::ThreadTurnsListParams {
+                defer_images: false,
                 thread_id: thread_id.into(),
                 cursor: None,
                 limit: Some(1),
@@ -450,7 +451,7 @@ pub(crate) async fn load_conversation(
         })
         .await
         .map_err(|error| error.to_string())?;
-    let latest_turn = latest.data.first().map(|turn| turn.id.clone());
+    let latest_turn = latest.data.first().map(|turn| turn.turn.id.clone());
     let mut turn_patch = String::new();
     let mut data = ConversationData {
         history_loaded: true,
@@ -821,6 +822,7 @@ async fn list_items(
             .request_typed(ClientRequest::ThreadItemsList {
                 request_id: RequestId::String(Uuid::new_v4().to_string()),
                 params: ThreadItemsListParams {
+                    defer_images: false,
                     defer_output: None,
                     thread_id: thread_id.to_owned(),
                     turn_id: None,

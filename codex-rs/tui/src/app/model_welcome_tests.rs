@@ -263,13 +263,17 @@ async fn fresh_and_resumed_trials_only_accept_a_visible_action() -> Result<()> {
     widget.set_plan_mode_reasoning_effort(Some(ReasoningEffort::Max));
     let (priority, speed) = (Some("priority".to_owned()), Some("default".to_owned()));
     widget.set_service_tier(speed.clone());
-    let reserved = widget.history_wrap_width(width);
+    let history_width = widget.history_wrap_width(width);
+    assert_eq!(
+        history_width, width,
+        "Rich preserves full-width history beside pets"
+    );
     app.local_settings.tui.effects.welcome = false;
     let quiet = draw(&mut app, &mut tui, width)?;
     assert!(quiet.contains("8% left"));
     assert!(quiet.contains("GPT-6.3 Astra is here") && !quiet.contains(braille));
     let (_, hit) = app.presented_trial().unwrap();
-    assert_eq!(hit.x, (reserved - hit.width) / 2);
+    assert_eq!(hit.x, (history_width - hit.width) / 2);
     let id = thread.thread_id;
     let mut snapshots = Vec::new();
     for effort in [low.clone(), Some(ReasoningEffort::Medium), high.clone()] {
@@ -425,7 +429,7 @@ async fn fresh_and_resumed_trials_only_accept_a_visible_action() -> Result<()> {
     let inline = draw(&mut app, &mut tui, width)?;
     assert!(!app.can_read_terminal_after_thread_switch(&tui, &events));
     let hint = inline.lines().find(|s| s.contains("Try in")).unwrap();
-    assert!(reserved < width && hint.chars().count() < usize::from(reserved));
+    assert!(Line::from(hint).width() < usize::from(history_width));
     insta::assert_snapshot!(hint, @"✶ GPT-6.3 Astra · tab  Try in this thread");
 
     tui.set_owned_screen(/*owned*/ true)?;

@@ -112,8 +112,8 @@ async fn fixture_with_history(items: Vec<serde_json::Value>, latest: &str) -> Fi
         PathBuf::from("/project"),
         None,
         AppServerRequestHandle::Remote(client.request_handle()),
-        keymap.outputs,
-        keymap.pager,
+        keymap.outputs.clone(),
+        keymap.pager.clone(),
         FrameRequester::test_dummy(),
         None,
     );

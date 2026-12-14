@@ -367,21 +367,22 @@ mod tests {
 
     #[test]
     fn accepts_only_the_validated_official_backend_build() {
-        assert!(is_compatible_version("codex-cli 0.176.0-alpha.35\n"));
+        assert!(is_compatible_version("codex-cli 0.178.0-alpha.5\n"));
         for version in [
             "codex-rich 2026.11.03",
             "codex-cli 0.172.0",
-            "codex-cli 0.176.0-alpha.1",
-            "codex-cli 0.176.0-alpha.5.1",
-            "codex-cli 0.176.0-alpha.7",
-            "codex-cli 0.176.0-alpha.10",
+            "codex-cli 0.176.0-alpha.35",
+            "codex-cli 0.178.0-alpha.1",
+            "codex-cli 0.178.0-alpha.5.1",
+            "codex-cli 0.178.0-alpha.7",
+            "codex-cli 0.178.0-alpha.10",
             "codex-cli 0.174.0-alpha.9",
-            "codex-cli 0.176.0-alpha.36",
-            "codex-cli 0.176.0",
+            "codex-cli 0.178.0-alpha.36",
+            "codex-cli 0.178.0",
             "codex-cli 0.174.9",
             "codex-cli 0.174.invalid",
-            "codex-cli 0.176.0.1",
-            "codex-cli 0.176.0-alpha.35+rich",
+            "codex-cli 0.178.0.1",
+            "codex-cli 0.178.0-alpha.5+rich",
         ] {
             assert!(!is_compatible_version(version), "{version}");
         }
@@ -395,7 +396,7 @@ mod tests {
             verified: Cell::new(0),
             versioned: Cell::new(0),
             signature_ok: false,
-            version: "codex-cli 0.176.0-alpha.35",
+            version: "codex-cli 0.178.0-alpha.5",
         };
         assert!(validate_candidate(candidate.path(), self_executable.path(), &verifier).is_err());
         assert_eq!(verifier.verified.get(), 1);
@@ -411,7 +412,7 @@ mod tests {
             verified: Cell::new(0),
             versioned: Cell::new(0),
             signature_ok: false,
-            version: "codex-cli 0.176.0-alpha.35",
+            version: "codex-cli 0.178.0-alpha.5",
         };
         assert!(
             resolve_candidates(
@@ -436,7 +437,7 @@ mod tests {
             verified: Cell::new(0),
             versioned: Cell::new(0),
             signature_ok: true,
-            version: "codex-cli 0.176.0-alpha.35",
+            version: "codex-cli 0.178.0-alpha.5",
         };
         assert!(validate_candidate(executable.path(), executable.path(), &verifier).is_err());
         assert_eq!(verifier.verified.get(), 0);
@@ -471,14 +472,14 @@ mod tests {
             backend: Some("pid".into()),
             managed_codex_path: None,
             socket_path: None,
-            app_server_version: Some("0.176.0-alpha.35".into()),
+            app_server_version: Some("0.178.0-alpha.5".into()),
         };
-        assert!(validate_running_identity(&daemon, "codex-cli 0.176.0-alpha.35").is_ok());
+        assert!(validate_running_identity(&daemon, "codex-cli 0.178.0-alpha.5").is_ok());
         daemon.backend = None;
-        assert!(validate_running_identity(&daemon, "codex-cli 0.176.0-alpha.35").is_err());
+        assert!(validate_running_identity(&daemon, "codex-cli 0.178.0-alpha.5").is_err());
         daemon.backend = Some("pid".into());
-        daemon.app_server_version = Some("0.176.0+rich".into());
-        assert!(validate_running_identity(&daemon, "codex-cli 0.176.0-alpha.35").is_err());
+        daemon.app_server_version = Some("0.178.0+rich".into());
+        assert!(validate_running_identity(&daemon, "codex-cli 0.178.0-alpha.5").is_err());
     }
 
     #[test]

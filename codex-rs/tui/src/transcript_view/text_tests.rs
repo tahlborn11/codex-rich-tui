@@ -61,7 +61,14 @@ fn copying_wrapped_text_preserves_only_hard_newlines() {
     assert_eq!(view.selected_text(&cells).as_deref(), Some(expected.text()));
     // A streamed line can span cells without adding a hard line break.
     use crossterm::event::KeyCode;
-    for (keys, expected) in [("gwY", "alpha   beta"), ("gwyj", "alpha   beta\n")] {
+    for (keys, expected) in [
+        ("gwY", "alpha   beta"),
+        ("g$Y", "alpha   beta"),
+        ("gwy0", "alpha   "),
+        ("gwyw", "beta"),
+        ("gwy$", "beta"),
+        ("gwyj", "alpha   beta\n"),
+    ] {
         let mut view = crate::transcript_view::TranscriptView::default();
         view.render(area, &mut Buffer::empty(area), &cells);
         assert!(view.begin_select_mode(&cells));
@@ -74,6 +81,93 @@ fn copying_wrapped_text_preserves_only_hard_newlines() {
         };
         assert_eq!(text, expected, "{keys}");
     }
+
+    // This models a retained tick fragment followed by a pinned live continuation.
+    // It deliberately reuses the tick's source-backed lines; a StreamController's
+    // `current_tail_lines` never naturally bisects an already queued source line.
+    let (committed, live_lines, expected) = cells
+        .windows(2)
+        .find_map(|pair| {
+            let committed = TextLayout::new(pair[0].transcript_hyperlink_lines(/*width*/ 9), 9);
+            let live = TextLayout::new(pair[1].transcript_hyperlink_lines(/*width*/ 9), 9);
+            (!committed.separator_after(&live).contains('\n') && committed.text().contains("alpha"))
+                .then(|| {
+                    (
+                        std::sync::Arc::clone(&pair[0]),
+                        pair[1].transcript_hyperlink_lines(/*width*/ 9),
+                        format!(
+                            "{}{}{}",
+                            committed.text(),
+                            committed.separator_after(&live),
+                            live.text()
+                        ),
+                    )
+                })
+        })
+        .expect("stream ticks should retain adjacent alpha fragments");
+    let retained = vec![committed];
+    let key = crate::chatwidget::ActiveCellTranscriptKey {
+        cacheable: true,
+        revision: 1,
+        is_stream_continuation: true,
+        animation_tick: None,
+    };
+    let mut view = crate::transcript_view::TranscriptView::default();
+    view.sync_live_tail(/*width*/ 9, Some(key), |_| Some(live_lines));
+    view.render(area, &mut Buffer::empty(area), &retained);
+    assert!(view.begin_select_mode(&retained));
+    let mut action = None;
+    for key in "gwY".chars() {
+        action = view.handle_key(KeyCode::Char(key).into(), &retained);
+    }
+    assert!(
+        matches!(action, Some(crate::transcript_view::ViewAction::Copy(text)) if text == expected)
+    );
+
+    // Even a continuation-marked live tail cannot merge an unrelated source.
+    let mut unrelated = crate::transcript_view::TranscriptView::default();
+    unrelated.sync_live_tail(/*width*/ 9, Some(key), |_| {
+        Some(vec![HyperlinkLine::new(Line::from("unrelated"))])
+    });
+    unrelated.render(area, &mut Buffer::empty(area), &retained);
+    assert!(unrelated.begin_select_mode(&retained));
+    let mut action = None;
+    for key in "gY".chars() {
+        action = unrelated.handle_key(KeyCode::Char(key).into(), &retained);
+    }
+    let committed = TextLayout::new(retained[0].transcript_hyperlink_lines(/*width*/ 9), 9);
+    assert!(
+        matches!(action, Some(crate::transcript_view::ViewAction::Copy(text)) if text == committed.text())
+    );
+}
+
+#[test]
+fn canonical_source_word_boundaries_cross_only_contiguous_fragments() {
+    use crate::terminal_hyperlinks::LogicalLineSource;
+    use std::ops::Range;
+    use std::sync::Arc;
+
+    fn fragment(source: &Arc<str>, range: Range<usize>) -> TextLayout {
+        let mut provenance = LogicalLineSource::new(source.to_string());
+        provenance.text = Arc::clone(source);
+        provenance.range = range.clone();
+        let mut line = HyperlinkLine::new(Line::from(source[range].to_owned()));
+        line.source = Some(provenance);
+        TextLayout::new(vec![line], /*width*/ 20)
+    }
+
+    let source: Arc<str> = Arc::from("can't");
+    let can = fragment(&source, 0..3);
+    let apostrophe = fragment(&source, 3..4);
+    let t = fragment(&source, 4..5);
+    assert!(can.word_continues_to(&apostrophe));
+    assert!(apostrophe.word_continues_to(&t));
+
+    let spaced: Arc<str> = Arc::from("can t");
+    assert!(!fragment(&spaced, 0..3).word_continues_to(&fragment(&spaced, 4..5)));
+    let newline: Arc<str> = Arc::from("can\nt");
+    assert!(!fragment(&newline, 0..3).word_continues_to(&fragment(&newline, 4..5)));
+    assert!(!can.word_continues_to(&fragment(&Arc::from("'t"), 0..2)));
 }
 
 #[test]
@@ -452,6 +546,90 @@ fn code_panel_fill_and_right_rail_survive_source_backed_layout() {
     insta::assert_snapshot!(
         "code_panel_fill_survives_source_backed_layout",
         format!("{rendered}\n\nshort-row background:\n{background}")
+    );
+}
+
+#[test]
+fn dot_frame_translates_code_panel_and_copy_control_without_duplication() {
+    use crate::dot::irc::DotMessageCell;
+    use crate::dot::irc::QuoteStyle;
+    use crate::dot::transport::Message;
+    use crate::history_cell::HistoryCell;
+    use crate::terminal_hyperlinks::LineControlAction;
+    use serde_json::json;
+    use std::sync::Arc;
+
+    let source = "let answer = 42; // this long code line wraps inside the framed Dot message\n";
+    let message: Message = serde_json::from_value(json!({
+        "id": "framed-code",
+        "role": "assistant",
+        "account_user_id": "dot-member",
+        "created_at": "2026-12-14T15:00:00Z",
+        "content": { "text": format!("```rust\n{source}```") }
+    }))
+    .expect("Dot message fixture");
+    let cell: Arc<dyn HistoryCell> = Arc::new(DotMessageCell {
+        quote: Some(QuoteStyle::Link),
+        reaction_status: None,
+        reply_label: None,
+        message: Arc::new(message),
+        viewer: "viewer".into(),
+        show_time: false,
+        receipt: None,
+        links: Vec::new(),
+    });
+    let layout = TextLayout::from_dot_source(&cell, /*width*/ 48, None, None)
+        .expect("Dot message should have a source-backed layout");
+    let frame = layout.dot_frame.as_ref().expect("Dot frame");
+    assert!(frame.text_left > 0);
+    let (row, columns) = (0..layout.row_count())
+        .find_map(|row| layout.control_columns(row).map(|columns| (row, columns)))
+        .expect("framed code header should have a copy control");
+    assert_eq!(
+        layout.control_at(row, columns.start),
+        Some(LineControlAction::CopyCode(source.into()))
+    );
+    assert_eq!(
+        layout.control_at(row, columns.start.saturating_sub(frame.text_left as u16)),
+        None,
+        "the control must not remain at its pre-frame column"
+    );
+    let panels = layout
+        .rows
+        .iter()
+        .filter_map(|row| row.panel)
+        .collect::<Vec<_>>();
+    assert!(
+        !panels.is_empty(),
+        "wrapped code body must retain its panel"
+    );
+    assert!(
+        panels
+            .iter()
+            .all(|panel| panel.start_column >= frame.text_left as u16),
+        "every code body panel must start after the Dot gutter"
+    );
+    assert_eq!(
+        (0..layout.row_count())
+            .filter(|&row| layout.control_columns(row).is_some())
+            .count(),
+        1,
+        "wrapped source rows must not duplicate the code control"
+    );
+
+    let area = Rect::new(
+        /*x*/ 0, /*y*/ 0, /*width*/ 48, /*height*/ 8,
+    );
+    let mut buffer = Buffer::empty(area);
+    layout.render(area, &mut buffer, /*start_row*/ 0);
+    let icon = area
+        .positions()
+        .find(|position| buffer[*position].symbol() == "⎘")
+        .expect("the translated control must remain painted");
+    assert_eq!(
+        layout.control_at(usize::from(icon.y - area.y), icon.x - area.x),
+        Some(LineControlAction::CopyCode(source.into())),
+        "the painted control must receive clicks at its visible position"
     );
 }
 

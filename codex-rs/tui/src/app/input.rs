@@ -376,7 +376,7 @@ impl App {
             return if view.is_editing() {
                 KeymapContextSet::raw_key_capture()
             } else {
-                KeymapContextSet::new(KeymapContext::Outputs)
+                KeymapContextSet::new(KeymapContext::Outputs).with_voice_toggle(&self.keymap)
             };
         }
         if let Some(overlay) = &self.overlay {

@@ -221,10 +221,19 @@ impl TranscriptView {
             } else {
                 0
             };
+            let leading_word_continuation = index > 0
+                && self
+                    .layout(cells, index - 1)
+                    .is_some_and(|previous| previous.word_continues_to(&layout));
+            let trailing_word_continuation = self
+                .layout(cells, index + 1)
+                .is_some_and(|next| layout.word_continues_to(&next));
             let mut words = selectable_words(text);
             let found = if backward {
                 words
-                    .rfind(|(start, _)| *start < offset)
+                    .rfind(|(start, _)| {
+                        *start < offset && !(*start == 0 && leading_word_continuation)
+                    })
                     .map(|(start, _)| start)
             } else if to_end {
                 words
@@ -233,14 +242,20 @@ impl TranscriptView {
                             .grapheme_indices(/*is_extended*/ true)
                             .next_back()
                             .map(|(offset, _)| offset)
+                            .map(|end| (end, start + word.len()))
                     })
-                    .find(|end| index != origin_index || *end > offset)
+                    .find(|(end, word_end)| {
+                        (index != origin_index || *end > offset)
+                            && !(*word_end == text.len() && trailing_word_continuation)
+                    })
+                    .map(|(end, _)| end)
             } else {
                 words
                     .find(|(start, _)| {
-                        index != origin_index
+                        (index != origin_index
                             || *start > offset
-                            || (cursor.row_bias > 0 && *start == offset)
+                            || (cursor.row_bias > 0 && *start == offset))
+                            && !(*start == 0 && leading_word_continuation)
                     })
                     .map(|(start, _)| start)
             };
@@ -267,27 +282,17 @@ impl TranscriptView {
         cursor: Anchor,
         end: bool,
     ) -> Option<Anchor> {
-        let index = self.resolve(cells, cursor);
-        let layout = self.layout(cells, index)?;
-        let range = SelectionUnit::Line.range(layout.text(), cursor.offset);
-        let offset = if end {
-            let end = range.end.saturating_sub(usize::from(
-                range.end > range.start
-                    && layout.text().as_bytes().get(range.end - 1) == Some(&b'\n'),
-            ));
-            layout.text()[range.start..end]
-                .grapheme_indices(/*is_extended*/ true)
-                .next_back()
-                .map_or(range.start, |(offset, _)| range.start + offset)
+        let (first, after) = self.selection_endpoint_bounds(cells, cursor, SelectionUnit::Line)?;
+        if end {
+            let last = self.before_grapheme(cells, after);
+            if self.anchor_order(cells, last) >= self.anchor_order(cells, first) {
+                Some(last)
+            } else {
+                Some(first)
+            }
         } else {
-            range.start
-        };
-        Some(Anchor {
-            key: self.entry_key(cells, index),
-            index,
-            offset,
-            row_bias: 0,
-        })
+            Some(first)
+        }
     }
 
     pub(super) fn select_boundary(
@@ -448,20 +453,61 @@ impl TranscriptView {
         let index = self.resolve(cells, anchor);
         let layout = self.layout(cells, index)?;
         let range = unit.range(layout.text(), anchor.offset);
-        Some((
-            Anchor {
-                key: self.entry_key(cells, index),
-                index,
-                offset: range.start,
-                row_bias: 0,
-            },
-            Anchor {
-                key: self.entry_key(cells, index),
-                index,
-                offset: range.end,
-                row_bias: 0,
-            },
-        ))
+        let mut start = Anchor {
+            key: self.entry_key(cells, index),
+            index,
+            offset: range.start,
+            row_bias: 0,
+        };
+        let mut end = Anchor {
+            key: self.entry_key(cells, index),
+            index,
+            offset: range.end,
+            row_bias: 0,
+        };
+
+        // A stream tick can retain soft-wrapped fragments of one source line in
+        // separate cells. Whole-line selection must cross those fragments, but
+        // never a real source newline or unrelated cell boundary.
+        if unit == SelectionUnit::Line {
+            while start.offset == 0 && start.index > 0 {
+                let previous = self.layout(cells, start.index - 1)?;
+                let current = self.layout(cells, start.index)?;
+                if previous.separator_after(&current).contains('\n') {
+                    break;
+                }
+                let range = SelectionUnit::Line.range(previous.text(), previous.text().len());
+                start = Anchor {
+                    key: self.entry_key(cells, start.index - 1),
+                    index: start.index - 1,
+                    offset: range.start,
+                    row_bias: 0,
+                };
+            }
+            loop {
+                let Some(current) = self.layout(cells, end.index) else {
+                    break;
+                };
+                if end.offset != current.text().len() {
+                    break;
+                }
+                let next_index = end.index + 1;
+                let Some(next) = self.layout(cells, next_index) else {
+                    break;
+                };
+                if current.separator_after(&next).contains('\n') {
+                    break;
+                }
+                let range = SelectionUnit::Line.range(next.text(), 0);
+                end = Anchor {
+                    key: self.entry_key(cells, next_index),
+                    index: next_index,
+                    offset: range.end,
+                    row_bias: 0,
+                };
+            }
+        }
+        Some((start, end))
     }
 
     pub(super) fn anchor_order(
